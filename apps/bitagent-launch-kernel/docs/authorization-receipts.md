@@ -193,3 +193,22 @@ principal's policy once entries and fail-closed startup behavior are supplied.
 The registry is read-only and does not sign or broadcast transactions.
 
 Test with `npm run test:counterparty-registry`.
+
+## Hash-pinned host startup configuration
+
+Use `createHostAuthorizationTools(gate, dispatch, env)` in the trusted
+payment host. It requires an absolute `BITAGENT_AUTHORITY_CONFIG_PATH` and
+an operator-pinned lowercase `BITAGENT_AUTHORITY_CONFIG_SHA256` before it
+constructs an agent tool registry. No fallback or tool-controlled config
+exists. The file has schema `bitagent_host_authority_v1`, a
+`counterparties` array of card/lightning/onchain entries, and a `bindings`
+array of objects with principalId, rail and counterpartyId. There is one
+registered destination per principal and rail in v1. Strict address and
+network validation is applied on startup; the original signed grant still
+controls payment authority. Meter submissions must match the same registry;
+settlement evidence remains reconcilable.
+
+This factory is for an authenticated payment host. The separate public
+launch server and wallet-broker path are unchanged. Do not expose the host
+executor ticket or configuration endpoints to agent callers. Deployment
+requires an independently provisioned file/digest and real executor.

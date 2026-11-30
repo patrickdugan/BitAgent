@@ -1,7 +1,7 @@
 name: Agent authority registry
 on:
   pull_request:
-    paths: ['apps/bitagent-launch-kernel/src/authorization/counterparty-registry.ts', 'apps/bitagent-launch-kernel/test/counterparty-registry.test.ts', 'apps/bitagent-launch-kernel/test/counterparty-tool-integration.test.ts', 'apps/bitagent-launch-kernel/src/authorization/tools.ts', 'apps/bitagent-launch-kernel/package.json']
+    paths: ['apps/bitagent-launch-kernel/src/authorization/counterparty-registry.ts', 'apps/bitagent-launch-kernel/test/counterparty-registry.test.ts', 'apps/bitagent-launch-kernel/test/counterparty-tool-integration.test.ts', 'apps/bitagent-launch-kernel/src/authorization/tools.ts', 'apps/bitagent-launch-kernel/src/authorization/host-config.ts', 'apps/bitagent-launch-kernel/test/host-authority-config.test.ts', 'apps/bitagent-launch-kernel/package.json']
   workflow_dispatch:
 permissions:
   contents: read

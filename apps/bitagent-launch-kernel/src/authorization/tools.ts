@@ -3,7 +3,8 @@ import type { AuthorizationGate } from "./gate.js";
 import { parseReceipt } from "./receipt.js";
 import { parsePaymentAction } from "./requests.js";
 import { TrustedCounterpartyRegistry, type Counterparty } from "./counterparty-registry.js";
-import type { AuthorizationDecision, MeterChargeResult, ReceiptStatus, SettlementResult } from "./types.js";
+import { normalizeOnchainAddress } from "./rails.js";
+import type { AuthorizationDecision, AuthorizationReceipt, MeterChargeResult, Rail, ReceiptStatus, SettlementResult } from "./types.js";
 
 type ToolSchema = {
   type: "object";
@@ -74,7 +75,7 @@ export type TrustedCounterpartyPolicy = {
   /** Immutable host-configured destination registry. Never sourced from agent messages. */
   registry: TrustedCounterpartyRegistry;
   /** Host-owned principal-to-counterparty mapping. */
-  counterpartyIdForPrincipal: (principalId: string) => string | undefined;
+  counterpartyIdForPrincipal: (principalId: string, rail: Rail) => string | undefined;
 };
 
 export class AuthorizationToolRegistry {
@@ -84,43 +85,58 @@ export class AuthorizationToolRegistry {
     private readonly trustedCounterparty?: TrustedCounterpartyPolicy
   ) {}
 
-  private checkCounterparty(receiptInput: unknown, actionInput: unknown): void {
+  private checkGrantCounterparty(receipt: AuthorizationReceipt): Counterparty | undefined {
     const policy = this.trustedCounterparty;
-    if (!policy) return;
-    // The gate validates the signature; registry checks constrain both the grant
-    // destination and the proposed tool action before any ticket is dispatched.
-    const receipt = parseReceipt(receiptInput);
-    const action = parsePaymentAction(actionInput);
-    const id = policy.counterpartyIdForPrincipal(receipt.grant.principal.id);
-    if (!id) throw new AuthorizationError("invalid_arguments", "principal counterparty mapping missing");
+    if (!policy) return undefined;
     const grant = receipt.grant;
+    const id = policy.counterpartyIdForPrincipal(grant.principal.id, grant.destination.rail);
+    if (!id) throw new AuthorizationError("invalid_arguments", "principal counterparty mapping missing");
     let original: Counterparty;
-    let requested: Counterparty;
-    switch (action.rail) {
+    switch (grant.destination.rail) {
       case "card":
-        if (grant.destination.rail !== "card") throw new AuthorizationError("invalid_arguments", "rail mismatch");
         original = { kind: "card", id, merchantId: grant.destination.merchantId };
-        requested = { kind: "card", id, merchantId: action.merchantId };
         break;
       case "lightning":
-        if (grant.destination.rail !== "lightning" || grant.instrument.rail !== "lightning")
+        if (grant.instrument.rail !== "lightning")
           throw new AuthorizationError("invalid_arguments", "rail mismatch");
         original = { kind: "lightning", id, network: grant.instrument.network,
                      payeeNodeId: grant.destination.payeeNodeId };
-        // The host's own invoice decoder checks payee and invoice expiration
-        // inside AuthorizationGate. The agent cannot assert those facts.
-        requested = original;
         break;
       case "onchain":
-        if (grant.destination.rail !== "onchain" || grant.instrument.rail !== "onchain")
+        if (grant.instrument.rail !== "onchain")
           throw new AuthorizationError("invalid_arguments", "rail mismatch");
         original = { kind: "onchain", id, chain: grant.instrument.chain,
                      network: grant.instrument.network, address: grant.destination.address };
-        requested = { ...original, address: action.address };
         break;
     }
-    policy.registry.resolve({ source: "host_registry", id, candidate: original });
-    policy.registry.resolve({ source: "host_registry", id, candidate: requested });
+    return policy.registry.resolve({ source: "host_registry", id, candidate: original });
+  }
+
+  private checkCounterparty(receiptInput: unknown, actionInput: unknown): void {
+    if (!this.trustedCounterparty) return;
+    const receipt = parseReceipt(receiptInput);
+    const action = parsePaymentAction(actionInput);
+    const known = this.checkGrantCounterparty(receipt)!;
+    let requested: Counterparty;
+    switch (action.rail) {
+      case "card":
+        if (known.kind !== "card") throw new AuthorizationError("invalid_arguments", "rail mismatch");
+        requested = { ...known, merchantId: action.merchantId };
+        break;
+      case "lightning":
+        if (known.kind !== "lightning") throw new AuthorizationError("invalid_arguments", "rail mismatch");
+        // The existing gate validates the host-decoded, signed invoice.
+        requested = known;
+        break;
+      case "onchain":
+        if (known.kind !== "onchain" || receipt.grant.instrument.rail !== "onchain")
+          throw new AuthorizationError("invalid_arguments", "rail mismatch");
+        requested = { ...known, address: normalizeOnchainAddress(
+          receipt.grant.instrument.chain, receipt.grant.instrument.network, action.address, "invalid_arguments"
+        ) };
+        break;
+    }
+    this.trustedCounterparty.registry.resolve({ source: "host_registry", id: known.id, candidate: requested });
   }
 
   async call(name: string, args: unknown): Promise<AuthorizationToolResult> {
@@ -132,7 +148,12 @@ export class AuthorizationToolRegistry {
 
     if (name === "bitagent.authz.inspect") return this.gate.inspect(input.receipt);
     if (name === "bitagent.authz.settlement.submit") return this.gate.settle({ attemptId: input.attemptId, evidence: input.evidence });
-    if (name === "bitagent.authz.meter.submit") return this.gate.chargeMeter({ receipt: input.receipt, event: input.event });
+    if (name === "bitagent.authz.meter.submit") {
+      // Metered charges also consume principal authority. Historical settlement
+      // reporting stays available so an authentic debit can still be reconciled.
+      if (this.trustedCounterparty) this.checkGrantCounterparty(parseReceipt(input.receipt));
+      return this.gate.chargeMeter({ receipt: input.receipt, event: input.event });
+    }
 
     const rail = PAYMENT_TOOLS[name];
     const action = readObject(input.action, "action", "invalid_arguments");
