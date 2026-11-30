@@ -1,0 +1,22 @@
+name: Agent authority registry
+on:
+  pull_request:
+    paths: ['apps/bitagent-launch-kernel/src/authorization/counterparty-registry.ts', 'apps/bitagent-launch-kernel/test/counterparty-registry.test.ts', 'apps/bitagent-launch-kernel/package.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/bitagent-launch-kernel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/bitagent-launch-kernel/package-lock.json
+      - run: npm ci
+      - run: npm run test:counterparty-registry

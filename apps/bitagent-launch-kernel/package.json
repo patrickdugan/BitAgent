@@ -93,7 +93,8 @@
     "test:authorization": "tsx --test test/authorization-receipt.test.ts test/authorization-adversarial.test.ts",
     "test:compliance": "tsx --test test/compliance-policy.test.ts test/compliance-controls.test.ts test/compliance-production-seams.test.ts",
     "test:live": "tsx --test test/live-testnet-agent.test.ts test/reserve-intake-candidate-broker.test.ts test/tradelayer-reserve-preflight.test.ts test/tradelayer-order-verifier.test.ts test/bitcoin-withdrawal-verifier.test.ts",
-    "activity:feed": "tsx scripts/activity-feed.ts"
+    "activity:feed": "tsx scripts/activity-feed.ts",
+    "test:counterparty-registry": "tsx --test test/counterparty-registry.test.ts"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
