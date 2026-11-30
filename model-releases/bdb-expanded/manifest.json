@@ -1,0 +1,140 @@
+{
+  "release": "bdb-expanded",
+  "benchmark": "https://github.com/patrickdugan/bitcoin-defi-bench",
+  "eval_split_n": 376,
+  "github_size_limit_bytes": 100000000,
+  "adapters": [
+    {
+      "name": "bitagent-bonsai2-2b-bdbx-onebit-r8",
+      "hf_repo": "AlephFunk/bitagent-bonsai2-2b-bdbx-onebit-r8",
+      "hf_url": "https://huggingface.co/AlephFunk/bitagent-bonsai2-2b-bdbx-onebit-r8",
+      "hf_adapter_gguf": "https://huggingface.co/AlephFunk/bitagent-bonsai2-2b-bdbx-onebit-r8/resolve/main/adapter.gguf",
+      "base": "Ternary Bonsai 2 2B (PTQ1_0 GGUF)",
+      "base_gguf_name": "Ternary-Bonsai-2-2B-PTQ1_0.gguf",
+      "adapter_quant": "binary_ste",
+      "lora_params": 7815168,
+      "completed_steps": 150,
+      "adapter_gguf_bytes": 31281312,
+      "adapter_gguf_sha256": "032300b3c1ebbd663856765208eeae21807b8f37f122cfc0a73be82b2e81d3d3",
+      "github_local_path": "bitagent-bonsai2-2b-bdbx-onebit-r8/adapter.gguf",
+      "eval_n": 376,
+      "base_bdb_mean": 0.598404255319149,
+      "adapter_bdb_mean": 0.7845744680851063,
+      "scores": {
+        "b2-2b-base": {
+          "bdb": {
+            "n": 376,
+            "replied": 378,
+            "mean": 0.598404255319149
+          }
+        },
+        "b2-2b-onebit": {
+          "bdb": {
+            "n": 376,
+            "replied": 376,
+            "mean": 0.7845744680851063
+          }
+        }
+      }
+    },
+    {
+      "name": "bitagent-bonsai2-4b-bdbx-onebit-r8",
+      "hf_repo": "AlephFunk/bitagent-bonsai2-4b-bdbx-onebit-r8",
+      "hf_url": "https://huggingface.co/AlephFunk/bitagent-bonsai2-4b-bdbx-onebit-r8",
+      "hf_adapter_gguf": "https://huggingface.co/AlephFunk/bitagent-bonsai2-4b-bdbx-onebit-r8/resolve/main/adapter.gguf",
+      "base": "Ternary Bonsai 2 4B (PTQ1_0 GGUF)",
+      "base_gguf_name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+      "adapter_quant": "binary_ste",
+      "lora_params": 15237120,
+      "completed_steps": 150,
+      "adapter_gguf_bytes": 60975968,
+      "adapter_gguf_sha256": "1aac2b0120259ca722ab7bb1f0459dd45efd5e0ff7acd750ee7dca57f054170d",
+      "github_local_path": "bitagent-bonsai2-4b-bdbx-onebit-r8/adapter.gguf",
+      "eval_n": 376,
+      "base_bdb_mean": 0.7852393617021277,
+      "adapter_bdb_mean": 0.8191489361702128,
+      "scores": {
+        "b2-4b-base": {
+          "bdb": {
+            "n": 376,
+            "replied": 376,
+            "mean": 0.7852393617021277
+          }
+        },
+        "b2-4b-onebit": {
+          "bdb": {
+            "n": 376,
+            "replied": 376,
+            "mean": 0.8191489361702128
+          }
+        }
+      }
+    },
+    {
+      "name": "bitagent-bonsai2-9b-bdbx-onebit-r8",
+      "hf_repo": "AlephFunk/bitagent-bonsai2-9b-bdbx-onebit-r8",
+      "hf_url": "https://huggingface.co/AlephFunk/bitagent-bonsai2-9b-bdbx-onebit-r8",
+      "hf_adapter_gguf": "https://huggingface.co/AlephFunk/bitagent-bonsai2-9b-bdbx-onebit-r8/resolve/main/adapter.gguf",
+      "base": "Ternary Bonsai 2 9B (PTQ1_0 GGUF)",
+      "base_gguf_name": "Ternary-Bonsai-2-9B-PTQ1_0.gguf",
+      "adapter_quant": "binary_ste",
+      "lora_params": 20054016,
+      "completed_steps": 150,
+      "adapter_gguf_bytes": 80243552,
+      "adapter_gguf_sha256": "8d27162eb495c12a2446cbe78dc9ef431daa5d8e1abe9379dcd98525c2d181f9",
+      "github_local_path": "bitagent-bonsai2-9b-bdbx-onebit-r8/adapter.gguf",
+      "eval_n": 376,
+      "base_bdb_mean": 0.605718085106383,
+      "adapter_bdb_mean": 0.863031914893617,
+      "scores": {
+        "b2-9b-base": {
+          "bdb": {
+            "n": 376,
+            "replied": 376,
+            "mean": 0.605718085106383
+          }
+        },
+        "b2-9b-onebit": {
+          "bdb": {
+            "n": 376,
+            "replied": 376,
+            "mean": 0.863031914893617
+          }
+        }
+      }
+    },
+    {
+      "name": "bitagent-bonsai25-27b-bdbx-gguf-qlora-r8",
+      "hf_repo": "AlephFunk/bitagent-bonsai25-27b-bdbx-gguf-qlora-r8",
+      "hf_url": "https://huggingface.co/AlephFunk/bitagent-bonsai25-27b-bdbx-gguf-qlora-r8",
+      "hf_adapter_gguf": "https://huggingface.co/AlephFunk/bitagent-bonsai25-27b-bdbx-gguf-qlora-r8/resolve/main/adapter.gguf",
+      "base": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+      "base_gguf_name": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+      "adapter_quant": "none",
+      "lora_params": 54394880,
+      "completed_steps": 150,
+      "adapter_gguf_bytes": 217634432,
+      "adapter_gguf_sha256": "4514eb9680fdce3f549e0dcdb0ed0fb47bd49aa48ac0e41d6dbb43e56f4a24ba",
+      "github_local_path": null,
+      "eval_n": 376,
+      "base_bdb_mean": 0.8025265957446809,
+      "adapter_bdb_mean": 0.9055851063829787,
+      "scores": {
+        "b25-27b-plain-base": {
+          "bdb": {
+            "n": 376,
+            "replied": 376,
+            "mean": 0.8025265957446809
+          }
+        },
+        "b25-27b-qlora": {
+          "bdb": {
+            "n": 376,
+            "replied": 376,
+            "mean": 0.9055851063829787
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "canary": "bdbx_qlora_b25_27b",
+  "completed_steps": 150,
+  "optimizer_updates": 150,
+  "lora_params": 54394880,
+  "base_packed_allocated_mib": 5879.02734375,
+  "base_eval": {
+    "loss": 0.3553953972718108,
+    "token_acc": 0.8834266517357223,
+    "tf_greedy_em": 0.2857142857142857,
+    "tokens": 8930,
+    "items": 140,
+    "s": 701.9466309547424,
+    "peak_allocated_mib": 9132.681640625
+  },
+  "final_eval": {
+    "step": 150,
+    "loss": 0.23447850513208957,
+    "token_acc": 0.9127659574468086,
+    "tf_greedy_em": 0.7285714285714285,
+    "tokens": 8930,
+    "items": 140
+  },
+  "evals": [
+    {
+      "step": 37,
+      "loss": 0.25887489431436783,
+      "token_acc": 0.9068309070548712,
+      "tf_greedy_em": 0.5928571428571429,
+      "tokens": 8930,
+      "items": 140
+    },
+    {
+      "step": 74,
+      "loss": 0.24706153758860314,
+      "token_acc": 0.9081746920492721,
+      "tf_greedy_em": 0.6642857142857143,
+      "tokens": 8930,
+      "items": 140
+    },
+    {
+      "step": 111,
+      "loss": 0.23778469297938568,
+      "token_acc": 0.9122060470324748,
+      "tf_greedy_em": 0.7,
+      "tokens": 8930,
+      "items": 140
+    },
+    {
+      "step": 148,
+      "loss": 0.23455031927476072,
+      "token_acc": 0.9124300111982083,
+      "tf_greedy_em": 0.7357142857142858,
+      "tokens": 8930,
+      "items": 140
+    },
+    {
+      "step": 150,
+      "loss": 0.23447850513208957,
+      "token_acc": 0.9127659574468086,
+      "tf_greedy_em": 0.7285714285714285,
+      "tokens": 8930,
+      "items": 140
+    }
+  ],
+  "reload": {
+    "modules_loaded": 400,
+    "zeroed_eval_8": {
+      "loss": 0.13083323410579137,
+      "token_acc": 0.9642857142857143,
+      "tf_greedy_em": 0.125,
+      "tokens": 224,
+      "items": 8
+    },
+    "reloaded_eval": {
+      "loss": 0.23447850513208957,
+      "token_acc": 0.9127659574468086,
+      "tf_greedy_em": 0.7285714285714285,
+      "tokens": 8930,
+      "items": 140
+    },
+    "matches_final_loss": true,
+    "matches_final_em": true
+  },
+  "adapter_safetensors": {
+    "path": "adapter.safetensors",
+    "bytes": 217661464,
+    "tensors": 800,
+    "params": 54394880
+  },
+  "adapter_gguf": {
+    "path": "adapter.gguf",
+    "bytes": 217634432,
+    "tensors": 800,
+    "alpha": 16,
+    "adapter_quant": "none",
+    "distinct_values_per_tensor_max": 139156
+  },
+  "confirm": null,
+  "train": {
+    "wall_s": 25583.339642047882,
+    "target_tokens": 73737,
+    "seq_tokens": 1720768,
+    "seq_tok_s": 67.26127331600625,
+    "target_tok_s": 2.882227302287323,
+    "first_loss": 0.1838872473815392,
+    "last_loss": 0.27648127846305215,
+    "peak_allocated_mib": 12561.8017578125,
+    "peak_reserved_mib": 14722.0,
+    "max_grad_norm": 1.2220697402954102,
+    "gpu": {
+      "util_mean": 96.68547724659109,
+      "mem_used_max_mib": 14412.0,
+      "power_mean_w": 78.35846886807951,
+      "power_limit_min_w": 15.0,
+      "n": 12174
+    }
+  },
+  "run": {
+    "utc": "2026-11-30T03:03:02+00:00",
+    "git_commit": "21de70780ae34e36187a07ec4d3ddaf4329982c5",
+    "git_dirty": false,
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.11.0+cu128",
+    "cuda": "12.8",
+    "tokenizers": "0.23.2",
+    "gpu": "NVIDIA GeForce RTX 5080 Laptop GPU, 577.05, 80.00 W",
+    "argv": [
+      "scripts/canary.py",
+      "--config",
+      "configs/bdbx_qlora_b25_27b.json"
+    ],
+    "args": {
+      "config": "configs/bdbx_qlora_b25_27b.json"
+    },
+    "gguf": {
+      "path": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+      "size": 5993834848,
+      "sha256_sidecar": null
+    }
+  }
+}
