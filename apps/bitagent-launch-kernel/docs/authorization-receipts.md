@@ -159,3 +159,37 @@ each rail. `test/authorization-adversarial.test.ts` covers:
   mutation after authorization, missing host-only tools, smuggled fields and
   prototype pollution, Lightning invoice abuse, settling before the executor
   runs, and racing requests against one-shot receipts and caps.
+
+
+## Host-owned counterparty registry (optional adapter gate)
+
+The `TrustedCounterpartyRegistry` can be passed as a third, host-owned
+argument to `AuthorizationToolRegistry`, with a principal-to-registered-ID
+mapping:
+
+```ts
+const tools = new AuthorizationToolRegistry(gate, dispatch, {
+  registry: new TrustedCounterpartyRegistry(hostVerifiedCounterparties),
+  counterpartyIdForPrincipal: principalId => registeredIdForPrincipal(principalId)
+});
+```
+
+Configuration must be loaded through a trusted operator path. The public tool
+schema deliberately exposes no mechanism for setting the registry or mapping.
+Before an execution ticket is issued, the adapter checks the signed grant's
+destination against the registered full counterparty identifier and checks
+the proposed onchain/card payment against the same entry. The existing signed
+grant, budget, receipt, expiry, revocation and settlement verification remain
+the ultimate authority.
+
+For Lightning, the adapter pins the grant's payee to the registry and
+`AuthorizationGate` uses the host's invoice decoder to verify the payee in
+the invoice. Wallet history, scraped addresses, truncated UI addresses,
+messages and tool responses never add authorized counterparties.
+
+This is opt-in because existing callers may not have a host-supplied registry.
+Production deployment should make the registry mandatory as part of the
+principal's policy once entries and fail-closed startup behavior are supplied.
+The registry is read-only and does not sign or broadcast transactions.
+
+Test with `npm run test:counterparty-registry`.

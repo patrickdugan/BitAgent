@@ -1,5 +1,8 @@
 import { AuthorizationError, readObject, requireKeys } from "./canonical.js";
 import type { AuthorizationGate } from "./gate.js";
+import { parseReceipt } from "./receipt.js";
+import { parsePaymentAction } from "./requests.js";
+import { TrustedCounterpartyRegistry, type Counterparty } from "./counterparty-registry.js";
 import type { AuthorizationDecision, MeterChargeResult, ReceiptStatus, SettlementResult } from "./types.js";
 
 type ToolSchema = {
@@ -67,8 +70,58 @@ export type AuthorizationToolResult = AgentVisibleDecision | SettlementResult | 
 /** Host hook that receives executor tickets for newly authorized attempts. */
 export type TicketDispatch = (ticket: string, decision: AgentVisibleDecision) => void | Promise<void>;
 
+export type TrustedCounterpartyPolicy = {
+  /** Immutable host-configured destination registry. Never sourced from agent messages. */
+  registry: TrustedCounterpartyRegistry;
+  /** Host-owned principal-to-counterparty mapping. */
+  counterpartyIdForPrincipal: (principalId: string) => string | undefined;
+};
+
 export class AuthorizationToolRegistry {
-  constructor(private readonly gate: AuthorizationGate, private readonly dispatch: TicketDispatch) {}
+  constructor(
+    private readonly gate: AuthorizationGate,
+    private readonly dispatch: TicketDispatch,
+    private readonly trustedCounterparty?: TrustedCounterpartyPolicy
+  ) {}
+
+  private checkCounterparty(receiptInput: unknown, actionInput: unknown): void {
+    const policy = this.trustedCounterparty;
+    if (!policy) return;
+    // The gate validates the signature; registry checks constrain both the grant
+    // destination and the proposed tool action before any ticket is dispatched.
+    const receipt = parseReceipt(receiptInput);
+    const action = parsePaymentAction(actionInput);
+    const id = policy.counterpartyIdForPrincipal(receipt.grant.principal.id);
+    if (!id) throw new AuthorizationError("invalid_arguments", "principal counterparty mapping missing");
+    const grant = receipt.grant;
+    let original: Counterparty;
+    let requested: Counterparty;
+    switch (action.rail) {
+      case "card":
+        if (grant.destination.rail !== "card") throw new AuthorizationError("invalid_arguments", "rail mismatch");
+        original = { kind: "card", id, merchantId: grant.destination.merchantId };
+        requested = { kind: "card", id, merchantId: action.merchantId };
+        break;
+      case "lightning":
+        if (grant.destination.rail !== "lightning" || grant.instrument.rail !== "lightning")
+          throw new AuthorizationError("invalid_arguments", "rail mismatch");
+        original = { kind: "lightning", id, network: grant.instrument.network,
+                     payeeNodeId: grant.destination.payeeNodeId };
+        // The host's own invoice decoder checks payee and invoice expiration
+        // inside AuthorizationGate. The agent cannot assert those facts.
+        requested = original;
+        break;
+      case "onchain":
+        if (grant.destination.rail !== "onchain" || grant.instrument.rail !== "onchain")
+          throw new AuthorizationError("invalid_arguments", "rail mismatch");
+        original = { kind: "onchain", id, chain: grant.instrument.chain,
+                     network: grant.instrument.network, address: grant.destination.address };
+        requested = { ...original, address: action.address };
+        break;
+    }
+    policy.registry.resolve({ source: "host_registry", id, candidate: original });
+    policy.registry.resolve({ source: "host_registry", id, candidate: requested });
+  }
 
   async call(name: string, args: unknown): Promise<AuthorizationToolResult> {
     if (typeof name !== "string" || !Object.hasOwn(authorizationToolSchemas, name)) {
@@ -84,6 +137,7 @@ export class AuthorizationToolRegistry {
     const rail = PAYMENT_TOOLS[name];
     const action = readObject(input.action, "action", "invalid_arguments");
     if (action.rail !== rail) throw new AuthorizationError("invalid_arguments", `${name} only accepts ${rail} actions`);
+    this.checkCounterparty(input.receipt, action);
     const { ticket, ...visible } = await this.gate.authorize({ receipt: input.receipt, action });
     if (ticket && !visible.replayed) await this.dispatch(ticket, visible);
     return visible;
