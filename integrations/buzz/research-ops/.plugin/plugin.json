@@ -1,0 +1,32 @@
+{
+  "$schema": "https://open-plugin-spec.org/schema/v1/plugin.json",
+  "id": "org.bitagents.research-ops",
+  "name": "BitAgent Research Ops",
+  "version": "0.1.0",
+  "description": "Human-reviewed research coordination and evidence handoffs for Bitcoin agent experiments.",
+  "homepage": "https://github.com/patrickdugan/BitAgent",
+  "keywords": [
+    "bitcoin",
+    "research",
+    "verification",
+    "goose",
+    "buzz"
+  ],
+  "personas": [
+    "agents/coordinator.persona.md",
+    "agents/budget.persona.md",
+    "agents/verifier.persona.md"
+  ],
+  "pack_instructions": "instructions.md",
+  "defaults": {
+    "temperature": 0.2,
+    "max_context_tokens": 12000,
+    "triggers": {
+      "mentions": true,
+      "keywords": [],
+      "all_messages": false
+    },
+    "thread_replies": true,
+    "broadcast_replies": false
+  }
+}
