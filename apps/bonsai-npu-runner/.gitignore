@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+flm-bin/
+models/
+runtime/
+*.q4nx
+*.gguf
+*.log
+*.csv
