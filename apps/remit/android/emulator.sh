@@ -17,45 +17,42 @@ for i in {1..120}; do
   if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
   sleep 2
 done
+adb shell svc power stayon true
 adb shell input keyevent 82
-adb install out/BitRemit-test.apk
+adb shell wm dismiss-keyguard
+adb install --no-incremental out/BitRemit-test.apk
 adb shell am start -W -n org.bitagent.bitremit/.MainActivity
-sleep 4
-adb shell dumpsys activity activities | grep 'org.bitagent.bitremit/.MainActivity' > "$RUNNER_TEMP/activity"
-adb exec-out screencap -p > out/home.png
-adb shell uiautomator dump /sdcard/screen.xml
-adb pull /sdcard/screen.xml out/home.xml
 python3 - <<'PY'
-import re, subprocess, xml.etree.ElementTree as ET
-root=ET.parse('out/home.xml')
-for node in root.iter('node'):
-    if 'English' in (node.get('text'),node.get('content-desc')):
-        a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
-        subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)],check=True)
-        break
-else:
-    raise RuntimeError("English toggle not found in Android accessibility tree")
+import re, subprocess, time, xml.etree.ElementTree as ET
+def adb(*args):
+    return subprocess.check_output(['adb',*args],timeout=25)
+def wait(page,required,tap=None):
+    for i in range(10):
+        time.sleep(2)
+        try:
+            adb('shell','uiautomator','dump','/sdcard/screen.xml')
+            xml=adb('exec-out','cat','/sdcard/screen.xml')
+            root=ET.fromstring(xml)
+        except (ET.ParseError,subprocess.SubprocessError):
+            continue
+        labels={s.strip():n for n in root.iter('node') for s in
+                (n.get('text',''),n.get('content-desc','')) if s.strip()}
+        print(page,i,sorted(labels),flush=True)
+        if not all(s in labels for s in required):
+            if i==4 and page=='home':
+                adb('shell','wm','dismiss-keyguard')
+                adb('shell','am','start','-W','-n','org.bitagent.bitremit/.MainActivity')
+            continue
+        open('out/'+page+'.xml','wb').write(xml)
+        open('out/'+page+'.png','wb').write(adb('exec-out','screencap','-p'))
+        if tap:
+            a,b,c,d=map(int,re.findall(r'\d+',labels[tap].get('bounds')))
+            adb('shell','input','tap',str((a+c)//2),str((b+d)//2))
+        return
+    open('out/failure.png','wb').write(adb('exec-out','screencap','-p'))
+    raise RuntimeError('Missing controls on '+page)
+wait('home',['English'],'English')
+wait('english',['What do you need?','Find','Español'],'Español')
+wait('spanish',['¿Qué necesitas?','Buscar'])
 PY
-sleep 1
-adb shell uiautomator dump /sdcard/screen.xml
-adb pull /sdcard/screen.xml out/english.xml
-adb exec-out screencap -p > out/english.png
-grep -Fq 'What do you need?' out/english.xml
-python3 - <<'PY'
-import re, subprocess, xml.etree.ElementTree as ET
-root=ET.parse('out/english.xml')
-assert any('Find' in (n.get('text'),n.get('content-desc')) for n in root.iter('node')), "Missing offline search"
-for node in root.iter('node'):
-    if 'Español' in (node.get('text'),node.get('content-desc')):
-        a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
-        subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)],check=True)
-        break
-else:
-    raise RuntimeError("Spanish toggle missing")
-PY
-sleep 1
-adb shell uiautomator dump /sdcard/screen.xml
-adb pull /sdcard/screen.xml out/spanish.xml
-adb exec-out screencap -p > out/spanish.png
-grep -Fq 'Qué necesitas' out/spanish.xml
 echo "Android launch, search availability and Arabic to English to Spanish switching passed."
