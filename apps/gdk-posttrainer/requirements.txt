@@ -1,0 +1,2 @@
+# Editable mode keeps configs/hillclimb/lanes.json available to the paired-run verifier.
+-e git+https://github.com/MoralityLabAI/DataGoblin.git@fe62bf113c2827e7a3f3676687e59b92cbad0de0#egg=data-goblin
