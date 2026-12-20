@@ -1,0 +1,82 @@
+{
+  "classifier": "BitRemit word and character baseline",
+  "trainingRows": 220,
+  "rawDevelopment": {
+    "en": {
+      "n": 10,
+      "exact": 9,
+      "missedSupport": 1,
+      "invalid": 0,
+      "misses": [
+        4
+      ]
+    },
+    "ar": {
+      "n": 10,
+      "exact": 10,
+      "missedSupport": 0,
+      "invalid": 0,
+      "misses": []
+    },
+    "ar-PS": {
+      "n": 10,
+      "exact": 10,
+      "missedSupport": 0,
+      "invalid": 0,
+      "misses": []
+    },
+    "mixed": {
+      "n": 10,
+      "exact": 10,
+      "missedSupport": 0,
+      "invalid": 0,
+      "misses": []
+    },
+    "es": {
+      "n": 10,
+      "exact": 9,
+      "missedSupport": 1,
+      "invalid": 0,
+      "misses": [
+        6
+      ]
+    }
+  },
+  "guardedDevelopment": {
+    "en": {
+      "n": 10,
+      "exact": 10,
+      "missedSupport": 0,
+      "invalid": 0,
+      "misses": []
+    },
+    "ar": {
+      "n": 10,
+      "exact": 10,
+      "missedSupport": 0,
+      "invalid": 0,
+      "misses": []
+    },
+    "ar-PS": {
+      "n": 10,
+      "exact": 10,
+      "missedSupport": 0,
+      "invalid": 0,
+      "misses": []
+    },
+    "mixed": {
+      "n": 10,
+      "exact": 10,
+      "missedSupport": 0,
+      "invalid": 0,
+      "misses": []
+    },
+    "es": {
+      "n": 10,
+      "exact": 10,
+      "missedSupport": 0,
+      "invalid": 0,
+      "misses": []
+    }
+  }
+}

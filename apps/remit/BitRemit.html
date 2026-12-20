@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>BitRemit</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5ed;color:#103b34;font:17px/1.55 system-ui,Arial,sans-serif}
+main{max-width:485px;margin:auto;padding:20px}
+header,footer,button,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:26px}
+b{display:flex;align-items:center;gap:8px;font-size:22px;letter-spacing:-.7px}
+button{font:inherit;color:inherit;border:1px solid #c7d4c9;cursor:pointer;border-radius:16px;padding:15px 17px;background:#fff;text-align:start;font-weight:600;width:100%;min-height:58px}
+button:hover{border-color:#13745c;background:#edf9ec}
+button:focus-visible{outline:3px solid #db871d;outline-offset:2px}
+header button,footer button{width:auto;min-height:44px;font-size:15px;padding:8px 13px;border-radius:22px;background:transparent}
+section{background:#073f37;color:#fff;border-radius:25px;padding:24px;margin-bottom:16px}
+.row{color:#bcffbb;font-size:15px;font-weight:600}
+h1{font-size:clamp(25px,6vw,33px);line-height:1.26;margin:24px 0 12px;letter-spacing:-.8px}
+[dir=rtl] h1{letter-spacing:normal;line-height:1.5}
+p{margin:0;color:#dceee7;white-space:pre-line}
+#choices{display:grid;gap:10px}
+#choices button:after{content:"›";font-size:25px;line-height:1;color:#23765f}
+[dir=rtl] #choices button:after{content:"‹"}
+footer{margin:18px 0}
+small{display:block;color:#4a655c;font-size:14px}
+[hidden]{display:none}
+#title:focus{outline:0}
+#topic{margin:0 0 16px}
+#topic label{display:block;font-size:14px;margin-bottom:7px}
+#query{border-radius:13px;border:1px solid #a2b7ac;font:inherit;padding:12px;min-width:0;flex:1;background:white;color:#103b34}
+#topic .row{gap:6px;color:inherit}
+#find{width:auto;font-size:15px;background:#073f37;color:white;padding:10px 15px;min-height:48px;border-radius:13px}
+#suggest{margin-top:8px;background:#d5f6d4}
+#again{padding-top:5px}
+
+</style>
+<main>
+<header dir="ltr"><b><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#073f37"/><path d="M8 14h18l-6-6M28 22H10l6 6" fill="none" stroke="#baff96" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg>BitRemit</b><button id="lang" lang="en">English</button></header>
+<section aria-live="polite">
+<div class="row"><span id="mode"></span><svg width="48" height="24" viewBox="0 0 48 24" aria-hidden="true"><circle cx="13" cy="12" r="10" fill="#baff96"/><circle cx="33" cy="12" r="10" fill="none" stroke="#baff96" stroke-width="2"/><path d="M20 12h16m-5-5 5 5-5 5" fill="none" stroke="#baff96" stroke-width="2"/></svg></div>
+<h1 id="title" tabindex="-1"></h1><p id="copy"></p>
+</section>
+<div id="topic" hidden>
+<label for="query" id="hint"></label>
+<div class="row"><input id="query" dir="auto" type="text" maxlength="140" autocomplete="off" autocorrect="off" spellcheck="false"><button id="find"></button></div>
+<button id="suggest" hidden></button><small id="again" role="status"></small></div>
+<div id="choices"></div>
+<footer><button id="back"></button><button id="home"></button></footer>
+<small id="privacy"></small>
+</main>
+<script>
+/* bundled classifier */
+const screens = {
+ start:[["شو بدك تعمل؟","What do you need?"],["اختَر وضعك وخلّينا نمشي خطوة خطوة. هالدليل بيشتغل على جهازك بدون إنترنت.","Choose a question for a step-by-step guide. It works offline on this device."],
+ ["local","أستلم حوالة في فلسطين","Receive money in Palestine"],
+ ["market","أفهم البيع على Binance P2P","Understand a Binance P2P sale"],
+ ["wallet","أعرف نوع المحفظة","Identify a wallet"],
+ ["risk","حدا طالب منّي أحرّر العملة","Someone wants me to release crypto"],
+ ["address","أراجع عنوان الإيداع","Check a deposit address"]],
+ address:[["بعت الحوالة؟","Have you already sent it?"],["الاسم بيساعدك تلاقي الشخص. راجع تفاصيل كل دفعة لحالها.","A handle helps you find a contact. Check each payment separately."],
+ ["current","لسّه ما بعتّ","I haven’t sent it yet"],
+ ["retired","بعتّ لعنوان سابق","I sent to a previous address"]],
+ current:[["قارن العنوان كامل","Check the entire address"],["تأكّد من هوية المستلم بطريقة تواصل بتعرفها. راجعوا الأصل والشبكة من شاشة الإيداع الحالية في باينانس. قارنوا العنوان كامل وأي وسم مطلوب والحد الأدنى. إذا في اختلاف، توقّف.","Confirm the recipient through a familiar channel. Check the asset and network on the current Binance deposit screen. Compare the full address, any required tag and the minimum. Stop if anything differs."]],
+ retired:[["لا تكرّر الحوالة","Avoid a duplicate payment"],["راجع سجل الإيداعات ورقم المعاملة. لبعض العناوين القديمة في خيار One click arrival لإضافة الرصيد يدوياً. إذا الخيار مش ظاهر، تواصل مع دعم باينانس الرسمي.","Check deposit history and the transaction ID. Some retired addresses need manual credit using One click arrival. If it’s missing, contact official Binance support."]],
+ local:[["وين وصلتك آخر حوالة؟","Where did the last payment land?"],["افتح سجل الحركات في التطبيق اللي ظهر فيه الرصيد. تأكّد من اسم التطبيق والعملة عشان تعرف كيف تستلم الحوالة الجاية.","Open the transaction history in the app where the balance appeared. Check the app name and currency for the next transfer."],
+ ["provider","حساب بنكي أو محفظة محلية","Bank or local payment wallet"],
+ ["crypto","Trust Wallet أو رصيد USDC","Trust Wallet or a USDC balance"],
+ ["ask","مش متأكّد","I'm unsure"]],
+ ask:[["رسالة جاهزة للسؤال","A question you can send"],["شو اسم التطبيق اللي وصلك عليه آخر تحويل من المكتب؟ وبأي عملة ظهر المبلغ؟ بكفّي الاسم والعملة، بدون صورة أو رقم حساب.","Which app received the last transfer from the office? What currency appeared? The app name and currency are enough. Please keep the account number and screenshots private."],
+ ["local","عرفت اسم التطبيق","I identified the app"]],
+ provider:[["اسأل عن المبلغ الصافي","Check the amount you’ll receive"],["اسأل شركة حوالات مرخّصة إذا بتقدر توصل الحوالة من بلد الإرسال لحساب باسمك. اسأل قديش رح يوصلك بعد الرسوم وبأي عملة، وإذا بتقدر تدفع من الرصيد مباشرة. انتظر تأكيد الشركة قبل الإرسال.","Ask a licensed transfer provider whether it can deliver from the sending country to your own account. Ask what arrives after fees, in which currency, and whether you can spend the balance directly. Wait for confirmation before sending."],
+ ["pal","ليش توقّف دليل P2P؟","Why did the P2P guide stop?"]],
+ wallet:[["شو مكتوب جنب الرصيد؟","What does the balance show?"],["افتح تفاصيل الحوالة نفسها. قيمة الرصيد بالدولار ممكن تكون بس تقدير.","Open the transfer details. A dollar value on the home screen can be an estimate."],
+ ["crypto","USDC أو BTC أو اسم شبكة","USDC, BTC or a network name"],
+ ["provider","عملة محلية بحساب دفع","Local currency in a payment account"],
+ ["ask","مش واضح","I can’t tell"]],
+ crypto:[["هذا رصيد عملات رقمية","This is a crypto balance"],["محفظة Trust Wallet بتعرض أصول رقمية. وصول USDC لحاله ما بيثبت وصول دفعة محلية. إذا بدك تدفع للمحلات، اسألهم أي تطبيق وعملة بقبلوا.","Trust Wallet holds digital assets. A USDC credit alone cannot establish a local cash payout. Ask the shop which payment app and currency it accepts."],
+ ["provider","بدي رصيد للدفع محلياً","I need local spending money"]],
+ market:[["وين رح تستلم الدفعة؟","Where will you receive payment?"],["اختَر حسب بلد إقامتك وعملة الاستلام. هالدليل ما بيتحقق من أهليتك.","Use your residence and payout currency. This guide cannot verify eligibility."],
+ ["pal","فلسطين أو شيكل","Palestine or ILS"],
+ ["eligible","بلد آخر وعملة أخرى","Another country and currency"],
+ ["provider","مش متأكّد","I'm unsure"]],
+ pal:[["توقّف قبل البيع","Pause before selling"],["باينانس أوقفت تداول الشيكل على P2P. المادة ١٤ من قانون المدفوعات الفلسطيني بتحظر تداول الأصول الافتراضية لحين تنظيمها. ما تأكّدنا من السماح بهالمسار. إذا عندك طلب مفتوح، تواصل مع الدعم داخل الطلب.","Binance discontinued ILS P2P. Article 14 of the Palestinian payments law prohibits virtual asset trading pending regulation. Authorization here is unverified. For an open order, contact support inside the order."],
+ ["provider","أسأل شركة حوالات","Ask a transfer provider"]],
+ eligible:[["هل البيع مسموح ومتاح؟","Is this sale permitted and available?"],["تأكّد إن القواعد المحلية وباينانس بتسمح بالبيع، وإنك أكملت التوثيق والتحقّق بخطوتين. لازم طريقة الدفع تكون مدعومة وباسمك الموثّق.","Check local rules and Binance eligibility. Confirm identity verification and two-factor authentication, plus a supported payment method in your own verified name."],
+ ["sale","تأكّدت من كل الشروط","I checked every condition"],
+ ["provider","في شرط ناقص أو مش واضح","Something is missing or unclear"]],
+ sale:[["راجع العرض داخل باينانس","Check the offer in Binance"],["افتح تداول ← P2P ← بيع وراجع الرصيد اللي بيظهر بالطلب. اختَر الأصل وعملة الاستلام وطريقة الدفع. راجع حدود العرض وصافي المبلغ وسجل المشتري. خلي المحادثة والطلب داخل باينانس.","Open Trade → P2P → Sell. Check the balance shown on the order. Match the asset, payout currency and payment method. Review the limits, net amount and buyer history. Keep the order and chat in Binance."],
+ ["receipt","المشتري قال إنه دفع","The buyer says they paid"],
+ ["risk","في مشكلة أو ضغط","There’s a problem or pressure"]],
+ receipt:[["افتح حساب الاستلام بنفسك","Open your receiving account"],["الرسائل والصور ما بتكفي. تأكّد إن المبلغ كامل ومتاح بنفس العملة وخصّ هالطلب وحده. هل اسم الدافع بيطابق اسم المشتري الموثّق؟","Messages and screenshots are insufficient. Check for a new settled credit in the exact amount and currency for this order alone. Does the payer match the verified buyer?"],
+ ["risk","ناقص أو مش متأكّد","Missing, different or unsure"],
+ ["review","تأكّدت من كل التفاصيل","I verified every detail"]],
+ risk:[["لا تحرّر العملة","Keep the crypto in escrow"],["افتح نفس الطلب في باينانس واختَر المساعدة أو الاستئناف الآن. احتفظ بالإثباتات للدعم الرسمي. لا تبعت كلمة السر أو رمز التحقّق لأي حدا.","Open Help or Appeal inside the same Binance order now. Save evidence for official support. Keep passwords and verification codes private."]],
+ review:[["القرار إلك داخل باينانس","You decide in Binance"],["راجع نفس الطلب والحوالة مرّة ثانية. هالدليل ما بيقدر يتحقّق من وصول المال. إذا تغيّر أي تفصيل، تواصل مع دعم الطلب.","Recheck the order and credit together. This guide cannot verify receipt. If anything changed, contact order support."],["risk","عندي شك","I have doubts"]]
+}
+const es={
+ start:["¿Qué necesitas?","Elige una pregunta para ver los pasos. La guía funciona sin conexión.","Recibir dinero en Palestina","Entender una venta en Binance P2P","Identificar una billetera","Me piden que libere las criptomonedas","Revisar una dirección de depósito"],
+ local:["¿Dónde recibiste el último pago?","Abre los movimientos de la aplicación donde apareció el saldo y verifica la moneda.","Cuenta bancaria o billetera local","Trust Wallet o saldo en USDC","Tengo dudas"],
+ ask:["Una pregunta para enviar","¿En qué aplicación te llegó la última transferencia de la oficina y en qué moneda? Basta con el nombre y la moneda. Guarda en privado las capturas y los números de cuenta.","Ya identifiqué la aplicación"],
+ provider:["Verifica el monto neto","Pregunta a un proveedor de remesas autorizado si puede abonar el dinero en una cuenta a tu nombre desde el país de origen. Confirma en qué moneda recibirás el pago y cuánto podrás gastar después de las comisiones.","¿Por qué se detuvo la guía P2P?"],
+ wallet:["¿Qué aparece junto al saldo?","Abre el detalle de la transferencia. El valor en dólares de la pantalla principal puede ser una estimación.","USDC, BTC o una red","Moneda local en una cuenta de pago","Tengo dudas"],
+ crypto:["Es un saldo en criptomonedas","Trust Wallet muestra activos digitales. Un abono en USDC por sí solo no confirma un pago en moneda local. Pregunta en la tienda qué método y moneda acepta.","Necesito saldo para gastos locales"],
+ market:["¿Dónde recibirás el pago?","Elige según tu país de residencia y la moneda de pago. La guía no puede verificar tu elegibilidad.","Palestina o ILS","Otro país y otra moneda","Tengo dudas"],
+ pal:["Pausa la venta","Binance retiró el ILS de P2P. El artículo 14 de la ley palestina de pagos prohíbe negociar activos virtuales hasta que se regulen. No se pudo verificar la autorización. Si hay una orden abierta, usa el soporte de esa orden.","Consultar a un proveedor autorizado"],
+ eligible:["¿Puedes vender en tu país?","Comprueba las normas locales y las de Binance. Verifica tu identidad y la autenticación en dos pasos. Confirma que el método de pago está disponible a tu nombre.","Verifiqué todas las condiciones","Falta algo o tengo dudas"],
+ sale:["Revisa la oferta en Binance","Ve a Trading → P2P → Vender y revisa el saldo que muestra la orden. Verifica el activo, la moneda y el método de pago. Revisa los límites y el monto neto. Consulta el historial del comprador y usa el chat de la orden.","El comprador dice que ya pagó","Hay presión o un problema"],
+ receipt:["Abre tu cuenta de cobro","Las capturas y los mensajes son insuficientes. Verifica que el pago de esta orden esté disponible por el importe exacto en la moneda acordada. ¿Coincide el titular con el comprador verificado?","Falta dinero o tengo dudas","Comprobé cada detalle"],
+ risk:["Mantén los fondos en garantía","Abre Ayuda o Apelación en la misma orden de Binance. Guarda los comprobantes para el soporte oficial. Mantén tus claves y códigos en privado."],
+ review:["Tú decides en Binance","Vuelve a revisar la orden y el abono. Esta guía no puede verificar el pago. Si algo cambió, contacta al soporte de la orden.","Me quedan dudas"],
+ address:["¿Ya enviaste el pago?","Un alias identifica a tu contacto. Cada pago necesita su propia verificación.","Todavía no","Envié a una dirección anterior"],
+ current:["Compara la dirección completa","Confirma la identidad del destinatario por un canal conocido. Verifiquen el activo y la red en la pantalla de depósito actual de Binance. Revisen la dirección completa, la etiqueta si corresponde y el mínimo. Si hay discrepancias, detente."],
+ retired:["Evita un pago duplicado","Revisa el historial de depósitos y el identificador de la transacción. Algunos depósitos en direcciones antiguas requieren un abono manual con One click arrival. Si la opción no aparece, usa el soporte oficial."]
+}
+for(const [key,translations] of Object.entries(es)){
+ screens[key].forEach((field,i)=>field.push(translations[i]))
+}
+const el=id=>document.getElementById(id)
+let language=0, stack=['start']
+const t=(ar,en,es)=>[ar,en,es][language]
+const go=key=>{stack.push(key);render()}
+function render(focus=true) {
+ const key=stack[stack.length-1]
+ const [heading,body,...choices]=screens[key]
+ document.documentElement.dir=language?'ltr':'rtl'
+ document.documentElement.lang=t('ar','en','es')
+ el('lang').textContent=t('English','Español','العربية')
+ el('lang').lang=t('en','es','ar')
+ el('title').textContent=heading[language]
+ el('copy').textContent=body[language]
+ el('mode').textContent=t('دليل بدون إنترنت','Offline guide','Guía sin conexión')
+ el('privacy').textContent=t('هالدليل ما بيحفظ سؤالك أو بيحوّل أموال.','This guide saves no questions and cannot move funds.','Esta guía no guarda tus preguntas ni mueve dinero.')
+ el('back').textContent=t('رجوع','Back','Volver')
+ el('home').textContent=t('من الأول','Start over','Reiniciar')
+ el('back').parentElement.hidden=stack.length===1
+ el('topic').hidden=key!=='start'||typeof globalThis.bitRemitIntent!=='function'
+ el('hint').textContent=t('ابحث بكلمات بسيطة بدون أرقام حسابات أو مفاتيح','Search by topic. Keep keys and account details private.','Busca un tema sin incluir claves ni datos de cuentas.')
+ el('query').placeholder=t('مثلاً، المبلغ ناقص','Example: short payment','Ejemplo: falta dinero')
+ el('query').value=''
+ el('find').textContent=t('بحث','Find','Buscar')
+ el('suggest').hidden=true
+ el('again').textContent=''
+ el('choices').replaceChildren()
+ for(const [next,...label] of choices){
+   const button=document.createElement('button')
+   button.textContent=label[language]
+   button.onclick=()=>go(next)
+   el('choices').append(button)
+ }
+ if(focus)el('title').focus()
+}
+function suggest(){
+ const q=el('query').value.trim()
+ el('query').value=''
+ let topic=''
+ try{if(q)topic=globalThis.bitRemitIntent(q)}catch{}
+ const link=el('suggest')
+ link.hidden=true
+ link.onclick=null
+ el('again').textContent=''
+ if(!['support','wallet','provider','receipt'].includes(topic)){
+   el('again').textContent=t('اختَر موضوع من القائمة.','Choose a topic below.','Elige un tema de la lista.')
+   return
+ }
+ const next=topic==='support'?'risk':topic==='receipt'?'check':topic
+ link.textContent=t('اقتراح: ','Suggestion: ','Sugerencia: ')+screens[next][0][language]
+ link.onclick=()=>go(next)
+ link.hidden=false
+}
+screens.check=[screens.receipt[0],screens.receipt[1],screens.receipt[2]]
+el('find').onclick=suggest
+el('query').onkeydown=e=>{if(e.key==='Enter')suggest()}
+el('lang').onclick=()=>{language=(language+1)%3;render()}
+el('home').onclick=()=>{stack=['start'];render()}
+el('back').onclick=()=>{if(stack.length>1)stack.pop();render()}
+render(false)
+</script>
+</html>

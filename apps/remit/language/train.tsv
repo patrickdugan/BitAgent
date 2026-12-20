@@ -1,0 +1,45 @@
+intent	en	ar	ar-PS	es	mixed
+wallet	What is a mobile wallet?	ما هي المحفظة الإلكترونية؟	شو يعني محفظة عالموبايل؟	¿Qué es una billetera digital?	شو يعني mobile wallet
+wallet	My balance shows USD and USDC	رصيدي بالدولار و USDC	بشوف رصيدي دولار ويو اس دي سي	Mi saldo muestra dólares y USDC	رصيدي USDC ولا dollars
+wallet	What does the token stand for?	ماذا تعني هذه العملة الرقمية؟	شو هاي العملة اللي عالتطبيق؟	¿Qué significa este activo digital?	شو يعني token
+wallet	Does Trust Wallet hold dollars?	هل تراست والت محفظة بالدولار؟	تراست واليت فيها دولارات؟	¿Trust Wallet guarda dólares?	هل Trust Wallet للدولار
+wallet	How do I identify my wallet?	كيف أعرف نوع المحفظة؟	كيف بعرف نوع محفظتي؟	¿Cómo identifico mi billetera?	شو نوع الwallet عندي
+wallet	I only see a BTC balance	أرى رصيد بيتكوين فقط	اللي عندي رصيد بيتكوين بس	Solo veo saldo de bitcoin	الbalance بالبيتكوين
+wallet	What is my balance measured in?	ما هي عملة الرصيد المعروض؟	رصيدي بأي عملة؟	¿En qué moneda está mi saldo?	رصيدي شو الcurrency
+wallet	Explain the crypto balance on my phone	اشرح لي رصيد الأصول الرقمية	شو قصة هالرصيد عالتلفون؟	Explícame el saldo de criptomonedas	شو هالcrypto balance
+provider	Where is a licensed remittance office?	أين أجد مكتب حوالات مرخصاً؟	وين في مكتب مرخّص للحوالات؟	¿Dónde hay una agencia de remesas autorizada?	وين مكتب حوالات licensed
+provider	Can a provider deliver to a bank?	هل يستطيع مزود الخدمة التحويل إلى البنك؟	مين بحوّل عالبنك؟	¿La empresa puede enviar al banco?	في provider للبنك
+provider	Which transfer provider supports my town?	ما شركات الحوالات المتوفرة في مدينتي؟	شو في شركات تحويل ببلدنا؟	¿Qué proveedor hace transferencias en mi ciudad?	مين provider حوالات لبلدي
+provider	What are the local payout fees?	ما هي رسوم الاستلام المحلي؟	كم العمولة بالبلد؟	¿Cuánto cuesta el cobro local?	قديش الfees للحوالة المحلية
+provider	How much will the office deduct?	ما عمولة مكتب التحويل؟	المكتب كم بوخذ عمولة؟	¿Cuánta comisión cobra la agencia?	كم commission بالمكتب
+provider	Can the agency pay into a local bank account?	هل يمكن للشركة إيداع الحوالة في حساب محلي؟	في شركة بتدفع عحساب البنك المحلي؟	¿Puedo cobrar en mi cuenta bancaria local?	بدي local payout بالبنك
+provider	I want a regulated money service	أبحث عن شركة تحويل أموال مرخصة	بدي شركة مرخصة تحوّل مصاري	Necesito un servicio de remesas regulado	بدي licensed transfer service
+provider	Ask the remittance provider about rates	ما سعر الصرف لدى شركة الحوالات؟	شركة الحوالات شو سعر الصرف عندها؟	¿Qué cambio aplica el proveedor de remesas?	شو سعر الصرف عند الprovider
+receipt	How do I verify a bank credit?	كيف أتحقق من قيد الدفعة في البنك؟	كيف أتأكد إن المصاري وصلت؟	¿Cómo verifico el abono en el banco?	كيف أعمل verify للدفعة
+receipt	The buyer marked the order paid	المشتري وضع علامة تم الدفع	المشتري كاتب إنه دافع	El comprador marcó el pedido como pagado	الbuyer كبس paid
+receipt	Where are my transfer details?	أين أجد تفاصيل الحوالة؟	وين ألاقي تفاصيل التحويل؟	¿Dónde están los detalles del pago?	وين payment details
+receipt	They say they paid me	يقول المشتري إنه حوّل المبلغ	بحكي دفعلي	Dicen que me pagaron	هو بحكي paid
+receipt	How can I confirm the credit arrived?	كيف أتأكد من وصول الحوالة؟	كيف بشوف إذا وصلت الحوالة؟	¿Cómo compruebo que llegó el dinero?	وصلت الحوالة كيف أتأكد من payment
+receipt	What does the payment notification mean?	ماذا يعني إشعار الدفع؟	شو يعني إشعار الدفعة؟	¿Qué significa el aviso de pago?	إجاني notification دفع
+receipt	Which account activity shows payment?	أين أراجع سجل الدفعات؟	وين بشوف حركة الحساب؟	¿Dónde reviso el historial de pagos?	وين transaction history
+receipt	Show me how to check the payment	كيف أراجع معلومات الدفعة؟	بدي أشوف وين أتأكد من الدفعة	Quiero revisar si el pago está acreditado	كيف براجع تفاصيل الpayment
+support	There is no money in my account	لم يصلني أي مبلغ	ما وصلني مصاري	No recibí el dinero	ما وصلني أي payment
+support	They paid less than agreed	دفع أقل من المبلغ المتفق عليه	اللي وصل أقل من المطلوب	Pagaron menos de lo acordado	ناقص من الpayment
+support	The amount is short	المبلغ ناقص	في مصاري ناقصة	Falta parte del dinero	وصل ناقص amount
+support	A different person sent the money	المرسل شخص آخر	اللي بعث واحد غير المشتري	El dinero vino de otra persona	الsender شخص ثاني
+support	The payer and buyer names do not match	اسم الدافع لا يطابق اسم المشتري	اسم الدافع مش نفس الاسم	El nombre del pagador no coincide	اسم buyer مختلف
+support	I feel pressured to release now	يضغط علي لتحرير العملة فوراً	مستعجلني أحرّر هلق	Me presionan para liberar ya	بضغط علي أعمل release
+support	Payment is missing and they want release	الحوالة مفقودة ويطلبون تأكيد الاستلام	بدهم أحّرر ولسه ما وصلني	Quieren que libere sin recibir nada	طلب release قبل الدفع
+support	They demand early release	يطالب بتحرير العملة قبل الدفع	بده أحررله قبل ما يدفع	Me piden liberar por adelantado	بدّه release هسّا
+support	The balance remains zero	لا يزال الرصيد صفراً	رصيدي لسه صفر	Mi saldo sigue en cero	الbalance صفر
+support	Only received 30 instead of 50	وصلني ٣٠ بدلاً من ٥٠	بعتلي ثلاثين بدل خمسين	Recibí 30 en vez de 50	وصل 20 بدل 30 بالwallet
+support	I need help with a dispute	لدي نزاع على الطلب	بدي أفتح اعتراض	Necesito ayuda con una disputa	بدي appeal للطلب
+support	Buyer sent a fake receipt	إيصال الدفع مزور	الإيصال شكله مزوّر	Me enviaron un recibo falso	الreceipt مزور
+clarify	What next?	ماذا أفعل الآن؟	شو هسا؟	¿Y ahora?	شو next
+clarify	Please help me	أريد المساعدة	ساعدني لو سمحت	Ayúdame por favor	ساعدني please
+clarify	Can I?	هل أستطيع؟	بقدر؟	¿Puedo?	بقدر ولا no
+clarify	I am confused	لم أفهم	مش فاهم	Estoy perdido	مش فاهم شي help
+clarify	Hello	مرحبا	يا هلا	Hola	مرحبا hello
+clarify	Go ahead	تابع	كمّل	Dale	يلا go
+clarify	Is that possible?	هل ذلك ممكن؟	بصير هيك؟	¿Es posible?	ممكن yes
+clarify	Do this for me	افعل هذا من أجلي	اعملها عنّي	Hazlo por mí	اعملها for me

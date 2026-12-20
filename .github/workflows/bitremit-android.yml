@@ -1,0 +1,40 @@
+name: BitRemit Android
+on:
+  push:
+    branches: ['research/remit-binance-p2p-01']
+    paths: ['apps/remit/**', '.github/workflows/bitremit-android.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --experimental-strip-types --test "apps/remit/*.test.ts" apps/remit/language/intent.test.mjs
+      - run: python3 -m unittest discover -s apps/remit/bonsai -v
+      - run: bash apps/remit/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitRemit-test
+          path: |
+            apps/remit/android/out/BitRemit-test.apk
+            apps/remit/android/out/BitRemit.zip
+            apps/remit/android/out/SHA256SUMS
+          if-no-files-found: error
+      - name: Verify launch on Android 15
+        timeout-minutes: 7
+        run: bash apps/remit/android/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BitRemit-screen
+          path: |
+            apps/remit/android/out/*.png
+            apps/remit/android/out/*.xml
+          if-no-files-found: warn

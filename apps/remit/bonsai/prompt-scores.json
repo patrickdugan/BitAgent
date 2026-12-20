@@ -1,0 +1,65 @@
+{
+  "requestedModel": "bonsai-2:2b",
+  "scores": {
+    "en": {
+      "n": 10,
+      "exact": 4,
+      "missedSupport": 2,
+      "invalid": 3,
+      "misses": [
+        1,
+        2,
+        3,
+        4,
+        9,
+        10
+      ]
+    },
+    "ar": {
+      "n": 10,
+      "exact": 4,
+      "missedSupport": 3,
+      "invalid": 5,
+      "misses": [
+        1,
+        2,
+        4,
+        5,
+        9,
+        10
+      ]
+    },
+    "ar-PS": {
+      "n": 10,
+      "exact": 2,
+      "missedSupport": 4,
+      "invalid": 6,
+      "misses": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        9,
+        10
+      ]
+    },
+    "mixed": {
+      "n": 10,
+      "exact": 2,
+      "missedSupport": 5,
+      "invalid": 4,
+      "misses": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10
+      ]
+    }
+  }
+}
