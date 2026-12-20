@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lookup, matchSell, readOnly } from './history.ts'
+import { compareBitcoin, lookup, matchSell, readOnly } from './history.ts'
 import { act, type Facts } from './policy.ts'
 
 const p = {enableReading:true, enableWithdrawals:false, enableInternalTransfer:false,
@@ -59,4 +59,44 @@ test('a buyer claim or a completed order still requires checking the wallet',()=
   assert.equal(act({...facts,evidence:'missing'}).action,'support')
   assert.equal(act({...facts,evidence:'matched'}).action,'manual_review')
   assert.equal(act({...facts,evidence:'matched',dispute:true}).action,'support')
+})
+
+const fixture='bc1'+'q'.repeat(39)
+const network={coin:'BTC',network:'BTC',depositEnable:true,busy:false,resetAddressStatus:false}
+const target={coin:'BTC',tag:'',address:fixture}
+function fake(networks:unknown[],data:unknown=target,permissions:unknown=p){
+  const paths:string[]=[]
+  const mock:typeof fetch=async (url,options)=>{
+    assert.equal(options?.method,'GET')
+    assert.equal(options?.redirect,'error')
+    const u=new URL(String(url))
+    paths.push(u.pathname)
+    if(paths.length===1) return Response.json(permissions)
+    if(paths.length===2) return Response.json([{coin:'BTC',depositAllEnable:true,networkList:networks}])
+    assert.equal(u.searchParams.get('coin'),'BTC')
+    assert.equal(u.searchParams.get('network'),'BTC')
+    return Response.json(data)
+  }
+  return {paths,mock}
+}
+test('BTC check compares strings, never returns a destination',async()=>{
+  const {paths,mock}=fake([network])
+  assert.equal(await compareBitcoin(fixture,env,mock),'same_display')
+  assert.deepEqual(paths,['/sapi/v1/account/apiRestrictions','/sapi/v1/capital/config/getall','/sapi/v1/capital/deposit/address'])
+  assert.equal(await compareBitcoin(fixture,env,fake([network],{...target,address:'other'}).mock),'different_display')
+})
+test('refuse suspended, ambiguous, tagged, changing or cross-network targets',async()=>{
+  for(const networks of [[],[network,network],...[{depositEnable:false},{network:'BSC'},{busy:true},
+    {resetAddressStatus:true}].map(changes=>[{...network,...changes}])]){
+    const {paths,mock}=fake(networks)
+    assert.equal(await compareBitcoin(fixture,env,mock),'unavailable')
+    assert.equal(paths.length,2)
+  }
+  for(const mod of [{coin:'USDC'},{network:'BSC'},{tag:'1234'}])
+    assert.equal(await compareBitcoin(fixture,env,fake([network],{...target,...mod}).mock),'unavailable')
+})
+test('broad permissions stop before account inventory',async()=>{
+  const {paths,mock}=fake([network],target,{...p,enableWithdrawals:true})
+  assert.equal(await compareBitcoin(fixture,env,mock),'unavailable')
+  assert.equal(paths.length,1)
 })
