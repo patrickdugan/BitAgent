@@ -64,7 +64,8 @@ test('a buyer claim or a completed order still requires checking the wallet',()=
 const fixture='bc1'+'q'.repeat(39)
 const network={coin:'BTC',network:'BTC',depositEnable:true,busy:false,resetAddressStatus:false}
 const target={coin:'BTC',tag:'',address:fixture}
-function fake(networks:unknown[],data:unknown=target,permissions:unknown=p){
+function fake(networks:unknown[],data:unknown=target,permissions:unknown=p,
+              inventory:unknown=[{...target,isDefault:1}]){
   const paths:string[]=[]
   const mock:typeof fetch=async (url,options)=>{
     assert.equal(options?.method,'GET')
@@ -75,14 +76,15 @@ function fake(networks:unknown[],data:unknown=target,permissions:unknown=p){
     if(paths.length===2) return Response.json([{coin:'BTC',depositAllEnable:true,networkList:networks}])
     assert.equal(u.searchParams.get('coin'),'BTC')
     assert.equal(u.searchParams.get('network'),'BTC')
-    return Response.json(data)
+    return Response.json(paths.length===4 ? inventory : data)
   }
   return {paths,mock}
 }
 test('BTC check compares strings, never returns a destination',async()=>{
   const {paths,mock}=fake([network])
   assert.equal(await compareBitcoin(fixture,env,mock),'same_display')
-  assert.deepEqual(paths,['/sapi/v1/account/apiRestrictions','/sapi/v1/capital/config/getall','/sapi/v1/capital/deposit/address'])
+  assert.deepEqual(paths,['/sapi/v1/account/apiRestrictions','/sapi/v1/capital/config/getall',
+    '/sapi/v1/capital/deposit/address','/sapi/v1/capital/deposit/address/list'])
   assert.equal(await compareBitcoin(fixture,env,fake([network],{...target,address:'other'}).mock),'different_display')
 })
 test('refuse suspended, ambiguous, tagged, changing or cross-network targets',async()=>{
@@ -99,4 +101,15 @@ test('broad permissions stop before account inventory',async()=>{
   const {paths,mock}=fake([network],target,{...p,enableWithdrawals:true})
   assert.equal(await compareBitcoin(fixture,env,mock),'unavailable')
   assert.equal(paths.length,1)
+})
+test('a prior deposit or ambiguous listing cannot confirm the current display',async()=>{
+  const previous={...target,isDefault:0}
+  const current={...target,isDefault:1}
+  const other={...current,address:'bc1'+'z'.repeat(39)}
+  for(const entries of [[],[previous],[previous,other],[current,other],[current,previous],
+      [{...current,tag:'extra'}],[{...current,network:'BSC'}],[{...current,coin:'USDC'}]]){
+    assert.equal(await compareBitcoin(fixture,env,fake([network],target,p,entries).mock),'unavailable')
+  }
+  const same=[current,{...other,isDefault:0}]
+  assert.equal(await compareBitcoin(fixture,env,fake([network],target,p,same).mock),'same_display')
 })

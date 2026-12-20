@@ -41,4 +41,21 @@ adb shell uiautomator dump /sdcard/screen.xml
 adb pull /sdcard/screen.xml out/english.xml
 adb exec-out screencap -p > out/english.png
 grep -Fq 'What do you need?' out/english.xml
-echo "Android launch and Arabic to English switch passed."
+python3 - <<'PY'
+import re, subprocess, xml.etree.ElementTree as ET
+root=ET.parse('out/english.xml')
+assert any('Find' in (n.get('text'),n.get('content-desc')) for n in root.iter('node')), "Missing offline search"
+for node in root.iter('node'):
+    if 'Español' in (node.get('text'),node.get('content-desc')):
+        a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
+        subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)],check=True)
+        break
+else:
+    raise RuntimeError("Spanish toggle missing")
+PY
+sleep 1
+adb shell uiautomator dump /sdcard/screen.xml
+adb pull /sdcard/screen.xml out/spanish.xml
+adb exec-out screencap -p > out/spanish.png
+grep -Fq 'Qué necesitas' out/spanish.xml
+echo "Android launch, search availability and Arabic to English to Spanish switching passed."

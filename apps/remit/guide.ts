@@ -12,8 +12,8 @@ const messages = {
     'للدفع محلياً، اسأل شركة حوالات مرخّصة إذا بتقدر تحوّل مباشرة لحساب باسمك في هالتطبيق. تأكّد من المبلغ اللي رح يوصلك بعد الرسوم قبل الإرسال. ما تأكّدنا من السماح بتداول P2P في فلسطين، وباينانس أوقفت التداول بالشيكل على P2P.'),
   stop: t('Pause until eligibility and a supported payout in your own name are confirmed.',
     'توقّف لحد ما تتأكّد إن الخدمة مسموحة وإن حساب الاستلام باسمك ومدعوم.'),
-  show_funding: t('Open Assets → Funding in Binance. Review the asset and available balance. If needed, check the internal Transfer screen yourself.',
-    'افتح الأصول ثم التمويل في باينانس. راجع العملة والرصيد المتاح. إذا لزم، افتح شاشة التحويل الداخلي بنفسك.'),
+  show_funding: t('Check the asset and available balance shown in the Binance P2P order. Regular sales usually use Spot.',
+    'راجع العملة والرصيد المتاح في طلب باينانس. عادةً البيع بيستخدم الرصيد الفوري.'),
   show_sell: t('Open Trade → P2P → Sell. Match asset and currency. Filter by your own payment method. Check limits, buyer history, terms and net proceeds. Place the order yourself in Binance. Keep chat there.',
     'افتح تداول ثم P2P ثم بيع. اختَر العملة الرقمية وعملة الاستلام وطريقة دفع باسمك. راجع حدود العرض وسجل المشتري والشروط وصافي المبلغ. افتح الطلب بنفسك وخلي المحادثة داخل باينانس.'),
   check_order: t('Check the exact order in Binance. Hold the crypto. If anything is unclear, contact order support.',
@@ -56,7 +56,7 @@ async function main() {
   if (o.eligible) o.supported = await yes('Is this fiat payment method available in P2P in your own verified name?', 'طريقة استلام المبلغ متاحة على P2P وباسمك الموثّق؟')
   if (!o.supported) return show(o)
   if (!argv.includes('--lookup')) {
-    o.funded = await yes('Is the asset already available in Funding?', 'العملة متاحة في محفظة التمويل؟')
+    o.funded = await yes('Is the asset available in the account shown for this order?', 'العملة متاحة في الحساب اللي بيظهر بالطلب؟')
     return show(o)
   }
   const id = (await io.question(t('Existing SELL order number, local only: ','رقم طلب البيع الحالي، محلياً فقط: '))).trim()

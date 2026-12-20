@@ -5,22 +5,23 @@ import {runInNewContext} from 'node:vm'
 import {evaluate,prompts} from './language-probe.ts'
 
 const html=readFileSync(new URL('./BitRemit.html',import.meta.url),'utf8')
-function ui(){
+function ui(infer?:Function){
   const make=()=>({children:[] as any[],parentElement:{},focus(){},replaceChildren(){this.children=[]},
     append(b:any){this.children.push(b)}})
   const elements:Record<string,any>={}
   for(const id of html.matchAll(/ id="([a-z]+)"/g)) elements[id[1]]=make()
   const document={documentElement:{},getElementById:(id:string)=>elements[id],createElement:make}
-  const context={document}
+  const context={document,bitRemitIntent:infer}
   const graph=runInNewContext(html.split('<script>')[1].split('</script>')[0]+'\nscreens',context)
   const state=()=>runInNewContext('stack.at(-1)',context)
   return {elements,graph,state}
 }
-test('offline, no entry fields or network primitives',()=>{
+test('offline, topic search only and no network primitives',()=>{
   assert.match(html,/default-src 'none'/)
-  assert.doesNotMatch(html,/fetch\(|XMLHttpRequest|<input|<form|localStorage|https?:\/\//)
+  assert.doesNotMatch(html,/fetch\(|XMLHttpRequest|<form|localStorage|https?:\/\//)
+  assert.equal(html.match(/<input/g)?.length,1)
 })
-test('walk all screens in both languages, preserve navigation and direction changes',()=>{
+test('walk all screens in three languages, preserve navigation and direction changes',()=>{
   const {elements:e,graph,state}=ui()
   const visited=new Set<string>()
   function walk(){
@@ -28,7 +29,7 @@ test('walk all screens in both languages, preserve navigation and direction chan
     if(visited.has(here))return
     visited.add(here)
     const [title,copy,...choices]=graph[here]
-    for(const i of [0,1]){
+    for(const i of [0,1,2]){
       assert.equal(e.title.textContent,title[i])
       assert.equal(e.copy.textContent,copy[i])
       assert.equal(e.choices.children.length,choices.length)
@@ -44,7 +45,7 @@ test('walk all screens in both languages, preserve navigation and direction chan
     })
   }
   walk()
-  assert.equal(visited.size,Object.keys(graph).length)
+  assert.deepEqual(Object.keys(graph).filter(k=>!visited.has(k)),['check'])
   e.choices.children[0].onclick()
   e.home.onclick()
   assert.equal(state(),'start')
@@ -68,5 +69,21 @@ test('four language slices, invalid answers count as missed support',async()=>{
     assert.equal(v.invalid,prompts.length)
     assert.equal(v.missedSupport,5)
     assert.equal(v.exact,0)
+  }
+})
+
+test('search suggests help only, clears text and never opens the payment review',()=>{
+  for(const answer of ['wallet','provider','support','receipt','review','sale','__proto__','unknown']){
+    const {elements:e,state,graph}=ui(()=>answer)
+    e.query.value='sample'
+    e.find.onclick()
+    assert.equal(e.query.value,'')
+    assert.equal(state(),'start')
+    if(['wallet','provider','support','receipt'].includes(answer)){
+      assert.equal(e.suggest.hidden,false)
+      e.suggest.onclick()
+      assert.ok(['wallet','provider','risk','check'].includes(state()))
+      if(answer==='receipt')assert.deepEqual(Array.from(graph.check.slice(2), (b:any)=>b[0]),['risk'])
+    }else assert.equal(e.suggest.hidden,true)
   }
 })

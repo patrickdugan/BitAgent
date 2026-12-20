@@ -29,7 +29,8 @@ const reads = {
   permissions:['/sapi/v1/account/apiRestrictions',''],
   sales:['/sapi/v1/c2c/orderMatch/listUserOrderHistory','tradeType=SELL&page=1&rows=100&'],
   coins:['/sapi/v1/capital/config/getall',''],
-  bitcoin:['/sapi/v1/capital/deposit/address','coin=BTC&network=BTC&']
+  bitcoin:['/sapi/v1/capital/deposit/address','coin=BTC&network=BTC&'],
+  bitcoinList:['/sapi/v1/capital/deposit/address/list','coin=BTC&network=BTC&']
 } as const
 
 async function reader(env:NodeJS.ProcessEnv, request:typeof fetch) {
@@ -74,6 +75,15 @@ export async function compareBitcoin(display:string, env=process.env, request=fe
     const target = await get('bitcoin')
     if (target?.coin!=='BTC' || target.tag!=='' || typeof target.address!=='string' ||
         ('network' in target && target.network!=='BTC')) return 'unavailable'
-    return display===target.address ? 'same_display' : 'different_display'
+    if(display!==target.address) return 'different_display'
+    // A listed non-default address alone does not confirm availability.
+    const list = await get('bitcoinList')
+    if (!Array.isArray(list) || list.some(r=>r?.coin!=='BTC' ||
+        typeof r.address!=='string' || ![0,1].includes(r.isDefault) ||
+        (r.network!==undefined && r.network!=='BTC'))) return 'unavailable'
+    const current = list.filter(r=>r.isDefault===1)
+    if(current.length!==1 || current[0].tag!=='' || current[0].address!==display ||
+       list.filter(r=>r.address===display).length!==1) return 'unavailable'
+    return 'same_display'
   } catch { return 'unavailable' }
 }
