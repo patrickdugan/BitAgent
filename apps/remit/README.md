@@ -1,0 +1,41 @@
+# BitAgent • receiving a remittance
+
+From this directory, use Node 22.13 or newer. The default Arabic guide works offline.
+Append `--en` for English.
+
+```sh
+node --experimental-strip-types guide.ts
+node --experimental-strip-types guide.ts --p2p
+node --experimental-strip-types guide.ts --p2p --lookup
+node --experimental-strip-types --test remit.test.ts
+```
+
+The first command asks which app and currency the recipient can spend.
+Trust Wallet [receives crypto](https://trustwallet.com/blog/academy/sending-and-receiving-crypto-trust-wallet-basics).
+A local fiat payment needs a separately supported bank or payment account.
+For Palestine, ask a licensed remittance operator to confirm delivery into that account and quote net proceeds.
+[Article 14](https://mjr.ogb.gov.ps/Decrees/ViewText/33225/) restricts virtual-asset trading pending regulation.
+We could not confirm authorization for this route. Binance [discontinued ILS P2P](https://www.binance.com/en/support/announcement/detail/cc5cf5c10baf453da50793e92a853375).
+The guide stops before asking for an order number in those cases.
+
+For eligible markets, --p2p uses the recipient's answers to show the next screen.
+Re-run after reviewing Funding. For an existing order, --lookup adds two signed GETs.
+Use a dedicated reading-only HMAC key loaded locally as BINANCE_API_KEY and
+BINANCE_API_SECRET through your own secret manager. Restrict IP access where possible.
+Keep credentials off chat and out of command arguments. The CLI prompts for the
+order number locally. Use a private terminal. Never run untrusted agents with these
+variables. The client rejects unexpected permission fields and enabled write scopes.
+It searches one page of 100 recent SELL records within Binance's default period.
+If the record is missing, stale or inconsistent, check the order in Binance.
+A payment claim prompts an independent check of the receiving account.
+Only the user operates the exchange. No order placement, withdrawal or escrow release API.
+
+## Integration log
+
+The adapter uses the [permission response](https://developers.binance.com/docs/wallet/account/api-key-permission)
+and [C2C history](https://developers.binance.com/docs/c2c/rest-api).
+See [seller guidance](https://www.binance.com/en/support/faq/detail/360041106311)
+and [appeal rules](https://www.binance.com/en/support/faq/detail/360041839052).
+Policy inputs are self-reported except for order fields. The guide cannot authenticate
+local fiat settlement or certify local eligibility. Country checks cover the studied
+case only. Tests use synthetic responses. Live access and mobile packaging remain untested.
