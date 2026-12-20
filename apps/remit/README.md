@@ -1,54 +1,72 @@
-# BitRemit • offline phone guide
+# BitRemit 0.2
 
-Save [BitRemit.html](BitRemit.html) and open it in a browser with JavaScript.
-The portable guide opens in Palestinian Arabic. Switch to English at any step.
-It uses no external services or local storage. For local distribution run
-`python package.py` with Python 3.11+. The ZIP contains the guide and plain-text
-instructions. The CLI tools stay on the operator's device.
+BitRemit gives step-by-step help in Palestinian Arabic, English and Spanish.
+Start on the main screen and tap the language at the top to change it.
+Open a topic directly or enter a few words in the optional local search.
+No account details are needed. The payment dispute shortcut stays accessible
+even when the search picks the wrong topic.
 
-The screens are hand-written and separate from the terminal implementation.
-Local payout questions lead to the provider checklist. The general P2P walkthrough
-requires an explicit eligibility answer. An existing payment dispute can open
-the support screen directly. The HTML cannot check an account or transact.
+## Android and offline distribution
 
-## Model experiment
+The [Android build](android/build.sh) packages the guide in an isolated WebView.
+It declares no Android permissions. It includes a [small trained classifier](language/README.md)
+that can suggest help topics. The guide has no account connection, transaction
+signing or broadcast capability.
 
-Start with one frozen [Bonsai 2 2B text model](https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf).
-Its dense ternary file is 0.43 GB before runtime memory. Use the
-[local runner](../bonsai-npu-runner/README.md) with bonsai-2:2b on port 52625
-or an equivalent loopback chat server. The benchmark is separate from the guide.
+Use the BitRemit-test artifact from the branch's Android workflow. Verify its
+checksums and extract the test APK. Each build signs with a fresh disposable
+test identity. Reinstalling a different test build requires removing the prior
+test APK. Production distribution requires a stable release signing identity.
+Minimum API 26, target API 36. The emulator smoke test targets Android 15.
+Check behavior on the intended phone before distributing to recipients.
+
+To reproduce with Android SDK 36 and Build Tools 36.0.0 on Linux, set
+ANDROID_HOME and run `bash android/build.sh` here. Python 3.11+, Java 17+,
+zip and unzip are needed. This creates the signed test package and verifies
+the bundled HTML against the standalone ZIP. To build just the portable
+guide run `python package.py`. Extract BitRemit.zip and open BitRemit.html.
+The unbuilt HTML source omits the optional topic model.
+
+## What the model is allowed to do
+
+The classifier only suggests support, payment verification, a provider or
+wallet help. Selecting the suggestion requires a tap. A receipt question
+can lead to an independent check and support. The regular P2P walkthrough
+requires the user to confirm eligibility. Generated text has no role in
+authorizing payments. Development tests cover the screen graph and verify
+that arbitrary labels never open payment review.
+
+The [Bonsai 2B experiment](bonsai/README.md) includes an optional verified
+weight download and a trained classification head in a separate CPU companion.
+The small offline model performed better on this development set. For that
+reason only the small model ships in the Android application.
+
+## Replay
 
 ```sh
-node --experimental-strip-types language-probe.ts bonsai-2:2b
-node --experimental-strip-types --test "*.test.ts"
+node --experimental-strip-types --test "*.test.ts" language/intent.test.mjs
+node --experimental-strip-types language/score.mjs
+python -m unittest discover -s bonsai -v
 ```
-
-The probe submits 40 synthetic examples, ten each for English, Modern Standard
-Arabic, Palestinian Arabic and mixed speech. Report exact labels, invalid
-answers and missed support cases per slice. The server must return the final
-label only. Local probe execution had no available model. No score or adapter
-quality claim follows from the scorer tests. These public examples are for
-development. Use fresh speaker-disjoint examples for any release decision.
-
-If the frozen model misses dialect or code-switching cases, compare a single
-bilingual intent adapter with it under identical inference settings. Include
-negated receipts, amounts, spelling variation and pressure to release. Keep all
-payment checks in deterministic code. A future model can suggest a help topic,
-with the recipient choosing the screen. Keep generated prose out of approval.
 
 ## Optional Bitcoin deposit comparison
 
 From a private terminal, run `node --experimental-strip-types check-btc.ts`.
 The CLI uses the read-only key setup below. It checks BTC deposit availability
 and compares the current native Bitcoin deposit address with the one already
-displayed in the recipient's own Binance app. It never returns the API address.
+displayed in the recipient's own Binance app. The inventory must agree with
+the current address and contain a unique default. A historical entry alone
+cannot establish that an address is usable. The client never returns the API
+address. Binance describes [manual credit for some expired addresses](https://www.binance.com/en/support/faq/detail/853aaedc7f45430283abc7a25713c428).
+An already sent payment goes to transaction history for reconciliation. Never
+automatically resend. For a new invoice recheck the current address.
 This is a string comparison. It cannot validate the address checksum, minimum,
 sender eligibility, account ownership or actual deposit. Network errors,
 incomplete data and tags stop the comparison. See the Binance
 [network inventory](https://developers.binance.com/docs/wallet/capital/all-coins-info)
 and [deposit API](https://developers.binance.com/docs/wallet/capital/deposite-address).
 
-The [EspressoPay prototype](https://github.com/patrickdugan/EspressoVM/tree/b838035154189cff64c9fe04ac1d9ebf93f55a51/research/rolling-handle)
+The [EspressoPay prototype](https://github.com/patrickdugan/EspressoVM/tree/57d16de0cf432eda1911a3c9e97db7d9f566f9e4/research/rolling-handle)
 only issues dummy regtest scripts. A future direct exchange invoice would need
 a distinct destination type binding the recipient's authenticated handle,
 asset, network, amount, expiry and exact exchange address. Verify the current
@@ -79,7 +97,7 @@ We could not confirm authorization for this route. Binance [discontinued ILS P2P
 The guide stops before asking for an order number in those cases.
 
 For eligible markets, --p2p uses the recipient's answers to show the next screen.
-Re-run after reviewing Funding. For an existing order, --lookup adds two signed GETs.
+Re-run after checking the source account shown on the order. For an existing order, --lookup adds two signed GETs.
 Use a dedicated reading-only HMAC key loaded locally as BINANCE_API_KEY and
 BINANCE_API_SECRET through your own secret manager. Restrict IP access where possible.
 Keep credentials off chat and out of command arguments. The CLI prompts for the
@@ -94,7 +112,8 @@ Only the user operates the exchange. No order placement, withdrawal or escrow re
 
 The adapter uses the [permission response](https://developers.binance.com/docs/wallet/account/api-key-permission)
 and [C2C history](https://developers.binance.com/docs/c2c/rest-api).
-See [seller guidance](https://www.binance.com/en/support/faq/detail/360041106311)
+See [account migration](https://www.binance.com/en/support/faq/detail/d33306bf39ba4afca2b96833f74dc423),
+[seller guidance](https://www.binance.com/en/support/faq/detail/360041106311)
 and [appeal rules](https://www.binance.com/en/support/faq/detail/360041839052).
 Policy inputs are self-reported except for order fields. The guide cannot authenticate
 local fiat settlement or certify local eligibility. Country checks cover the studied
