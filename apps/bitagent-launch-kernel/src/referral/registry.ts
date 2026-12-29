@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { REFERRAL_POLICY_VERSION, REFERRAL_TERM_BLOCKS } from "./config.js";
 import { accrueFeeSplit, emptyFeeAccumulator } from "./economics.js";
 import type { ReferralRegistryStore } from "./store.js";
@@ -17,6 +17,12 @@ import type { PrincipalVestingSink } from "./vesting.js";
 
 function id(prefix: string, material: unknown) {
   return `${prefix}_${createHash("sha256").update(JSON.stringify(material)).digest("hex").slice(0, 32)}`;
+}
+
+function safeEqual(left: string, right: string) {
+  const a = Buffer.from(left, "utf8");
+  const b = Buffer.from(right, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 function positiveInteger(value: number, field: string) {
@@ -185,12 +191,13 @@ export class ReferralRegistry {
       const now = this.now();
       const invitation = state.invitations.find((row) => row.invitation_id === input.invitationId);
       if (!invitation || invitation.status !== "ISSUED") throw new Error("Invitation is unavailable");
-      if (Date.parse(invitation.expires_at) <= now.getTime()) {
+      const expiresMs = Date.parse(invitation.expires_at);
+      if (!Number.isFinite(expiresMs) || expiresMs <= now.getTime()) {
         invitation.status = "EXPIRED";
         invitation.coarse_status = "expired";
         throw new Error("Invitation is expired");
       }
-      if (invitation.policy_version !== input.policyVersion || invitation.signature !== input.signature) {
+      if (invitation.policy_version !== input.policyVersion || !safeEqual(invitation.signature, input.signature)) {
         throw new Error("Invitation policy or signature mismatch");
       }
       if (input.finalSendActor !== "HUMAN") throw new Error("A human must perform the final initial-message send");
@@ -255,21 +262,25 @@ export class ReferralRegistry {
       if (!trade.canonical || !trade.settled || !trade.fee_bearing || trade.evidence_refs.length === 0) {
         throw new Error("Only evidenced canonical settled fee-bearing trades are eligible");
       }
-      const duplicate = state.accruals.find((row) => row.trade_id === trade.trade_id);
+      const tradeId = requireId(trade.trade_id, "trade_id");
+      const feeAsset = requireId(trade.fee_asset, "fee_asset");
+      const duplicate = state.accruals.find((row) => row.trade_id === tradeId);
       if (duplicate) return structuredClone(duplicate);
       let binding = currentBinding(state, trade.referee_principal_id);
       if (!binding) throw new Error("Referee has no self or referral binding");
       binding = expireAtHeight(state, binding, trade.block_height, this.now());
       activate(binding, trade.block_height);
 
-      const previous = structuredClone(state.fee_accumulators[trade.fee_asset]
-        || emptyFeeAccumulator(trade.fee_asset));
+      const previous = structuredClone(
+        (Object.hasOwn(state.fee_accumulators, feeAsset) ? state.fee_accumulators[feeAsset] : undefined)
+        || emptyFeeAccumulator(feeAsset)
+      );
       const { split, next } = accrueFeeSplit(previous, trade.eligible_notional_atomic);
       const assignment = await this.vestingSink.prepareAssignment({
         bindingId: binding.id,
-        tradeId: trade.trade_id,
+        tradeId,
         beneficiaryPrincipalId: binding.beneficiary_principal_id,
-        feeAsset: trade.fee_asset,
+        feeAsset,
         feeValueAtAccrualAtomic: split.sponsor_credit_atomic,
         now: this.now()
       });
@@ -278,10 +289,10 @@ export class ReferralRegistry {
       }
       const accrual: ReferralAccrual = {
         binding_id: binding.id,
-        trade_id: requireId(trade.trade_id, "trade_id"),
+        trade_id: tradeId,
         block_height: trade.block_height,
         eligible_notional_atomic: trade.eligible_notional_atomic,
-        fee_asset: requireId(trade.fee_asset, "fee_asset"),
+        fee_asset: feeAsset,
         ...split,
         fee_value_at_accrual_atomic: split.sponsor_credit_atomic,
         vesting_token_units: assignment.token_units_assigned,
@@ -293,7 +304,7 @@ export class ReferralRegistry {
         rounding_state_before: previous,
         rounding_state_after: next
       };
-      state.fee_accumulators[trade.fee_asset] = next;
+      state.fee_accumulators[feeAsset] = next;
       state.accruals.push(accrual);
       state.vesting_assignments.push(assignment);
       const invitation = binding.invitation_id
@@ -365,6 +376,7 @@ export class ReferralRegistry {
         signature: input.signature
       };
       if (!/^[a-f0-9]{64}$/.test(input.approvalReceiptHash)
+        || state.recovery_actions.some((action) => action.approval_receipt_hash === input.approvalReceiptHash)
         || !this.options.verifyRecoverySignature?.(material)) {
         throw new Error("Administrative recovery signature or approval receipt is invalid");
       }

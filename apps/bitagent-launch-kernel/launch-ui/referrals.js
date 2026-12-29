@@ -128,6 +128,10 @@ function rank() {
 function canonicalLink() {
   const raw = normalize($("#canonical-link").value);
   const url = new URL(raw);
+  const isLoopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopback)) {
+    throw new Error("Referral link must use HTTPS (or loopback HTTP for local testing).");
+  }
   const fields = [...url.searchParams.keys()];
   const allowed = ["invitation", "policy", "sig"];
   if (url.pathname !== "/invite" || fields.length !== 3 || fields.some((field) => !allowed.includes(field))
@@ -175,8 +179,8 @@ async function openShare() {
 function renderCandidates() {
   const visible = state.contacts.filter((row) => row.score > -10000);
   $("#candidate-list").innerHTML = visible.length ? visible.map((contact) => `
-    <button type="button" class="candidate ${contact.id === state.selectedId ? "selected" : ""}" data-contact="${contact.id}">
-      <span><strong>${escapeHtml(contact.displayName)}</strong><small>${escapeHtml(contact.explanation)}</small></span><b>${contact.score}</b>
+    <button type="button" class="candidate ${contact.id === state.selectedId ? "selected" : ""}" data-contact="${escapeHtml(contact.id)}">
+      <span><strong>${escapeHtml(contact.displayName)}</strong><small>${escapeHtml(contact.explanation)}</small></span><b>${escapeHtml(contact.score)}</b>
     </button>`).join("") : '<p class="muted">No eligible contacts selected.</p>';
   document.querySelectorAll("[data-contact]").forEach((button) => button.addEventListener("click", () => {
     state.selectedId = button.dataset.contact; render();
@@ -187,8 +191,8 @@ function renderCampaigns() {
   $("#campaign-list").innerHTML = state.contacts.length ? state.contacts.map((contact) => `
     <div class="campaign-row"><span><strong>${escapeHtml(contact.displayName)}</strong><small>${escapeHtml(contact.campaign.replaceAll("_", " "))}</small></span>
       <span class="campaign-actions">
-        ${contact.campaign === "human_sent" && contact.followUps === 0 ? `<button data-follow="${contact.id}" class="secondary">Approve one follow-up</button>` : ""}
-        ${!["not_interested", "do_not_contact"].includes(contact.campaign) ? `<button data-stop="${contact.id}" class="secondary">Not interested</button><button data-dnc="${contact.id}" class="danger">Do not contact</button>` : ""}
+        ${contact.campaign === "human_sent" && contact.followUps === 0 ? `<button data-follow="${escapeHtml(contact.id)}" class="secondary">Approve one follow-up</button>` : ""}
+        ${!["not_interested", "do_not_contact"].includes(contact.campaign) ? `<button data-stop="${escapeHtml(contact.id)}" class="secondary">Not interested</button><button data-dnc="${escapeHtml(contact.id)}" class="danger">Do not contact</button>` : ""}
       </span></div>`).join("") : '<p class="muted">Campaign state stays on this device.</p>';
   document.querySelectorAll("[data-follow]").forEach((button) => button.addEventListener("click", () => {
     const row = state.contacts.find((item) => item.id === button.dataset.follow);

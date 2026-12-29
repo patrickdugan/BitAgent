@@ -27,8 +27,10 @@ export function buildCommittedSignalDraft(input: {
   if (candidate.action === "hold" || !candidate.side || !candidate.limitPriceUsd || candidate.quantitySats === "0") {
     throw new StrategyMandateError("candidate_invalid", "A hold decision cannot become a TradeLayer signal");
   }
-  if (Date.parse(candidate.expiresAt) <= input.now.getTime()
-    || Date.parse(verification.checkedAt) > input.now.getTime()) {
+  const candidateExpiry = Date.parse(candidate.expiresAt);
+  const checkedAt = Date.parse(verification.checkedAt);
+  if (!Number.isFinite(candidateExpiry) || candidateExpiry <= input.now.getTime()
+    || !Number.isFinite(checkedAt) || checkedAt > input.now.getTime()) {
     throw new StrategyMandateError("candidate_invalid", "Candidate or verification timestamp is stale or future-dated");
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(input.codebase.codebaseId)

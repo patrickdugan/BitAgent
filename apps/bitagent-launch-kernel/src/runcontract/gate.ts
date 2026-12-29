@@ -31,18 +31,32 @@ export type GateContext = {
   disabled?: ReadonlySet<GateId>;
 };
 
+const NON_NEGATIVE_ATOMS = /^(0|[1-9][0-9]*)$/;
+
+function parseAtomsOrNull(value: string): bigint | null {
+  return typeof value === "string" && NON_NEGATIVE_ATOMS.test(value) ? BigInt(value) : null;
+}
+
 function sum(values: string[]) {
-  return values.reduce((total, value) => total + BigInt(value), 0n);
+  let total = 0n;
+  for (const value of values) {
+    const parsed = parseAtomsOrNull(value);
+    if (parsed === null) return null;
+    total += parsed;
+  }
+  return total;
 }
 
 function committed(budget: RunBudgetState, asset: string) {
-  return BigInt(budget.spentAtoms[asset] || "0")
-    + sum(budget.inFlight.filter((action) => action.spend.asset === asset).map((action) => action.spend.atoms));
+  const spent = parseAtomsOrNull(Object.hasOwn(budget.spentAtoms, asset) ? budget.spentAtoms[asset]! : "0");
+  const inFlight = sum(budget.inFlight.filter((action) => action.spend.asset === asset).map((action) => action.spend.atoms));
+  return spent !== null && inFlight !== null ? spent + inFlight : null;
 }
 
 function committedFees(budget: RunBudgetState, asset: string) {
-  return BigInt(budget.feeAtoms[asset] || "0")
-    + sum(budget.inFlight.flatMap((action) => action.fees.filter((fee) => fee.asset === asset).map((fee) => fee.atoms)));
+  const spent = parseAtomsOrNull(Object.hasOwn(budget.feeAtoms, asset) ? budget.feeAtoms[asset]! : "0");
+  const inFlight = sum(budget.inFlight.flatMap((action) => action.fees.filter((fee) => fee.asset === asset).map((fee) => fee.atoms)));
+  return spent !== null && inFlight !== null ? spent + inFlight : null;
 }
 
 function scopedAsset(contract: RunContract, asset: string, roles: string[]) {
@@ -96,8 +110,10 @@ export function evaluateGates(envelope: ActionEnvelopeDraft, context: GateContex
       if (envelope.contractHash !== contract.contractHash) return "envelope_contract_mismatch";
       if (!context.approval || context.approval.contractHash !== contract.contractHash) return "contract_not_approved";
       if (context.approval.status !== "approved") return "contract_revoked";
-      if (nowMs < Date.parse(contract.effectiveAt)) return "contract_not_effective";
-      return nowMs >= Date.parse(contract.stop.expiresAt) ? "contract_expired" : null;
+      const effectiveMs = Date.parse(contract.effectiveAt);
+      const expiresMs = Date.parse(contract.stop.expiresAt);
+      if (!Number.isFinite(effectiveMs) || nowMs < effectiveMs) return "contract_not_effective";
+      return !Number.isFinite(expiresMs) || nowMs >= expiresMs ? "contract_expired" : null;
     },
     G02_chain_allowed: () => {
       if (!scope.chains.includes(envelope.chain)) return "chain_out_of_scope";
@@ -119,33 +135,53 @@ export function evaluateGates(envelope: ActionEnvelopeDraft, context: GateContex
     },
     G06_action_allowed: () => (scope.actions.includes(envelope.actionClass) ? null : "action_out_of_scope"),
     G07_per_action_cap: () => {
-      const cap = limits.perActionMaxAtoms[envelope.spend.asset];
+      const cap = Object.hasOwn(limits.perActionMaxAtoms, envelope.spend.asset)
+        ? limits.perActionMaxAtoms[envelope.spend.asset]
+        : undefined;
       if (cap === undefined) return "per_action_cap_undefined";
-      return BigInt(envelope.spend.atoms) <= BigInt(cap) ? null : "per_action_cap_exceeded";
+      const spend = parseAtomsOrNull(envelope.spend.atoms);
+      const capAtoms = parseAtomsOrNull(cap);
+      if (spend === null || capAtoms === null) return "per_action_cap_exceeded";
+      return spend <= capAtoms ? null : "per_action_cap_exceeded";
     },
     G08_cumulative_cap: () => {
-      const cap = limits.cumulativeMaxAtoms[envelope.spend.asset];
+      const cap = Object.hasOwn(limits.cumulativeMaxAtoms, envelope.spend.asset)
+        ? limits.cumulativeMaxAtoms[envelope.spend.asset]
+        : undefined;
       if (cap === undefined) return "cumulative_cap_undefined";
-      return committed(budget, envelope.spend.asset) + BigInt(envelope.spend.atoms) <= BigInt(cap)
-        ? null : "cumulative_cap_exceeded";
+      const used = committed(budget, envelope.spend.asset);
+      const spend = parseAtomsOrNull(envelope.spend.atoms);
+      const capAtoms = parseAtomsOrNull(cap);
+      if (used === null || spend === null || capAtoms === null) return "cumulative_cap_exceeded";
+      return used + spend <= capAtoms ? null : "cumulative_cap_exceeded";
     },
     G09_quote_fresh: () => {
       if (!quote) return "quote_unregistered";
       if (quote.flags.includes("stale")) return "quote_flagged_stale";
-      if (nowMs - Date.parse(quote.observedAt) > limits.maxQuoteAgeMs) return "quote_too_old";
-      if (quote.expiresAt && nowMs >= Date.parse(quote.expiresAt)) return "quote_expired";
+      const observedMs = Date.parse(quote.observedAt);
+      if (!Number.isFinite(observedMs) || nowMs - observedMs > limits.maxQuoteAgeMs) return "quote_too_old";
+      if (quote.expiresAt) {
+        const quoteExpiresMs = Date.parse(quote.expiresAt);
+        if (!Number.isFinite(quoteExpiresMs) || nowMs >= quoteExpiresMs) return "quote_expired";
+      }
       if (context.tipSequence !== undefined && quote.sequence !== undefined
         && context.tipSequence - Number(quote.sequence) > MAX_QUOTE_SEQUENCE_LAG) return "quote_behind_tip";
-      return nowMs >= Date.parse(envelope.expiresAt) ? "simulation_expired" : null;
+      const envelopeExpiresMs = Date.parse(envelope.expiresAt);
+      return !Number.isFinite(envelopeExpiresMs) || nowMs >= envelopeExpiresMs ? "simulation_expired" : null;
     },
     G10_price_quorum: () => priceQuorum(contract, prices, now),
-    G11_slippage_bound: () => (envelope.effectiveSlippageBps <= limits.maxSlippageBps ? null : "slippage_exceeded"),
+    G11_slippage_bound: () => (
+      Number.isFinite(envelope.effectiveSlippageBps) && envelope.effectiveSlippageBps <= limits.maxSlippageBps
+        ? null : "slippage_exceeded"
+    ),
     G12_fee_cap: () => {
       for (const asset of new Set(envelope.fees.map((fee) => fee.asset))) {
-        const cap = limits.maxTotalFeeAtoms[asset];
+        const cap = Object.hasOwn(limits.maxTotalFeeAtoms, asset) ? limits.maxTotalFeeAtoms[asset] : undefined;
         if (cap === undefined) return "fee_cap_undefined";
+        const used = committedFees(budget, asset);
         const next = sum(envelope.fees.filter((fee) => fee.asset === asset).map((fee) => fee.atoms));
-        if (committedFees(budget, asset) + next > BigInt(cap)) return "fee_cap_exceeded";
+        const capAtoms = parseAtomsOrNull(cap);
+        if (used === null || next === null || capAtoms === null || used + next > capAtoms) return "fee_cap_exceeded";
       }
       return null;
     },

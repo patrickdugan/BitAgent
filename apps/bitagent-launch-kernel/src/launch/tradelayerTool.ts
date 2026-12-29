@@ -197,6 +197,7 @@ export function simulateStarterStrategy(input: StrategySimulationInput): Transac
       || candidate.feeSats !== networkFee.toString()
       || candidate.signingPerformed !== false
       || candidate.broadcastPerformed !== false
+      || !Number.isFinite(Date.parse(candidate.expiresAt))
       || Date.parse(candidate.expiresAt) <= input.now.getTime()) {
       throw new LaunchKernelError("state_conflict", "Wallet starter-order candidate differs from the exact tx5 plan");
     }
@@ -390,6 +391,7 @@ export function simulateBitcoinWithdrawal(input: {
     || candidate.feeSats !== fee.toString()
     || candidate.signingPerformed !== false
     || candidate.broadcastPerformed !== false
+    || !Number.isFinite(Date.parse(candidate.expiresAt))
     || Date.parse(candidate.expiresAt) <= input.now.getTime())) {
     throw new LaunchKernelError("state_conflict", "Wallet withdrawal candidate differs from the exact withdrawal effects");
   }

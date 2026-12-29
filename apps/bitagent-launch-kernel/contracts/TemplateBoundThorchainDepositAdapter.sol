@@ -3,14 +3,20 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "./interfaces.sol";
 
-contract TemplateBoundThorchainDepositAdapter {
+contract TemplateBoundThorchainDepositAdapter is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     error EthAmountMismatch();
     error EmptyTemplateHash();
     error EmptyMemo();
+    error UnsupportedNativeAsset();
+    error ZeroAddress();
+    error ZeroAmount();
+    error DepositExpired();
+    error UnsupportedFeeOnTransferToken();
 
     address public immutable router;
     address public immutable owner;
@@ -61,6 +67,7 @@ contract TemplateBoundThorchainDepositAdapter {
     );
 
     constructor(address _router) {
+        if (_router == address(0)) revert ZeroAddress();
         router = _router;
         owner = msg.sender;
     }
@@ -146,7 +153,11 @@ contract TemplateBoundThorchainDepositAdapter {
         uint32 receiptPropertyId,
         uint32 collateralPropertyId,
         uint32 settlementState
-    ) external returns (bytes32 depositId) {
+    ) external nonReentrant returns (bytes32 depositId) {
+        if (asset == NATIVE_ASSET) revert UnsupportedNativeAsset();
+        if (vault == address(0)) revert ZeroAddress();
+        if (amount == 0) revert ZeroAmount();
+        if (expiry <= block.timestamp) revert DepositExpired();
         if (templateHash == bytes32(0)) revert EmptyTemplateHash();
         if (bytes(memo).length == 0) revert EmptyMemo();
         depositId = _commitDeposit(
@@ -164,9 +175,14 @@ contract TemplateBoundThorchainDepositAdapter {
             settlementState
         );
 
+        uint256 balanceBefore = IERC20(asset).balanceOf(address(this));
         IERC20(asset).safeTransferFrom(msg.sender, address(this), amount);
+        uint256 received = IERC20(asset).balanceOf(address(this)) - balanceBefore;
+        if (received != amount) revert UnsupportedFeeOnTransferToken();
+
         IERC20(asset).forceApprove(router, amount);
         IThorchainRouter(router).depositWithExpiry(payable(vault), asset, amount, memo, expiry);
+        IERC20(asset).forceApprove(router, 0);
         emit ThorDepositRequested(msg.sender, vault, asset, amount, memo, expiry);
     }
 
@@ -181,7 +197,10 @@ contract TemplateBoundThorchainDepositAdapter {
         uint32 receiptPropertyId,
         uint32 collateralPropertyId,
         uint32 settlementState
-    ) external payable returns (bytes32 depositId) {
+    ) external payable nonReentrant returns (bytes32 depositId) {
+        if (vault == address(0)) revert ZeroAddress();
+        if (amount == 0) revert ZeroAmount();
+        if (expiry <= block.timestamp) revert DepositExpired();
         if (templateHash == bytes32(0)) revert EmptyTemplateHash();
         if (bytes(memo).length == 0) revert EmptyMemo();
         if (msg.value != amount) revert EthAmountMismatch();

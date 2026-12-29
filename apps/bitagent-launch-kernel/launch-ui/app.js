@@ -195,7 +195,7 @@ function render() {
   if (["awaiting_deposit", "unconfirmed"].includes(state.deposit.status)) {
     cards.push(`<div class="card">
       <p class="eyebrow">Bitcoin deposit</p>
-      <h3>${state.deposit.confirmations}/${state.deposit.requiredConfirmations} confirmations</h3>
+      <h3>${escapeHtml(state.deposit.confirmations)}/${escapeHtml(state.deposit.requiredConfirmations)} confirmations</h3>
       <p class="mono">${escapeHtml(state.deposit.address)}</p>
       <p>For this scripted testnet journey, record a deterministic deposit to continue.</p>
       <div class="field-row">

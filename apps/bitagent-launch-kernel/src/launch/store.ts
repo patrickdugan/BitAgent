@@ -23,27 +23,44 @@ export class InMemoryWorkflowStore implements WorkflowStore {
   }
 }
 
+const FORBIDDEN_IDS = new Set(["__proto__", "prototype", "constructor"]);
+
 export class FileWorkflowStore implements WorkflowStore {
-  private operation = Promise.resolve();
+  private operation: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly filePath: string) {}
 
   private async readAll(): Promise<Record<string, BitAgentWorkflowState>> {
     try {
-      return JSON.parse(await fs.readFile(this.filePath, "utf8")) as Record<string, BitAgentWorkflowState>;
+      const parsed = JSON.parse(await fs.readFile(this.filePath, "utf8")) as Record<string, BitAgentWorkflowState>;
+      const safe = Object.create(null) as Record<string, BitAgentWorkflowState>;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        for (const [key, value] of Object.entries(parsed)) {
+          if (!FORBIDDEN_IDS.has(key)) safe[key] = value;
+        }
+      }
+      return safe;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        return Object.create(null) as Record<string, BitAgentWorkflowState>;
+      }
       throw error;
     }
   }
 
   async get(id: string) {
-    const state = (await this.readAll())[id];
+    if (FORBIDDEN_IDS.has(id)) return null;
+    await this.operation;
+    const all = await this.readAll();
+    const state = Object.hasOwn(all, id) ? all[id] : undefined;
     return state ? clone(state) : null;
   }
 
   async save(state: BitAgentWorkflowState) {
-    this.operation = this.operation.then(async () => {
+    if (FORBIDDEN_IDS.has(state.id)) {
+      throw new Error("Invalid workflow identifier");
+    }
+    const next = this.operation.then(async () => {
       await fs.mkdir(path.dirname(this.filePath), { recursive: true });
       const all = await this.readAll();
       all[state.id] = clone(state);
@@ -51,10 +68,12 @@ export class FileWorkflowStore implements WorkflowStore {
       await fs.writeFile(temporary, `${JSON.stringify(all, null, 2)}\n`, "utf8");
       await fs.rename(temporary, this.filePath);
     });
-    return this.operation;
+    this.operation = next.catch(() => undefined);
+    await next;
   }
 
   async list() {
+    await this.operation;
     return Object.values(await this.readAll()).map(clone);
   }
 }

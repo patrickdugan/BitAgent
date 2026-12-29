@@ -46,8 +46,9 @@ export function createWalletComplianceReceipt(input: {
 }): WalletComplianceReceipt {
   const { decision, protocol_policy: protocol, product } = input.evaluation;
   const expiry = Date.parse(input.evaluation.expires_at);
-  if (!Number.isFinite(expiry) || expiry <= input.now.getTime()
-    || expiry > Date.parse(input.simulation.expiresAt)) {
+  const simExpiry = Date.parse(input.simulation.expiresAt);
+  if (!Number.isFinite(expiry) || !Number.isFinite(simExpiry) || expiry <= input.now.getTime()
+    || expiry > simExpiry) {
     throw new LaunchKernelError("compliance_required", "Compliance authorization is stale or outlives the exact simulation");
   }
   if (!["ALLOW", "ALLOW_WITH_DISCLOSURE"].includes(decision.status)
@@ -97,10 +98,13 @@ export function verifyWalletComplianceReceipt(input: {
   now: Date;
 }): boolean {
   const { receipt_hash: hash, ...material } = input.receipt;
+  const expiresMs = Date.parse(input.receipt.expires_at);
+  const issuedMs = Date.parse(input.receipt.issued_at);
   if (!validHash(hash) || complianceHash(material) !== hash
     || input.receipt.simulation_hash !== input.simulation.hash
     || input.receipt.action !== input.simulation.action
-    || Date.parse(input.receipt.expires_at) <= input.now.getTime()
+    || !Number.isFinite(expiresMs) || expiresMs <= input.now.getTime()
+    || !Number.isFinite(issuedMs) || issuedMs > input.now.getTime()
     || complianceHash(input.receipt.decision) !== input.receipt.decision_hash
     || !verifyProtocolReceipt(input.receipt.protocol_policy)) return false;
   try {

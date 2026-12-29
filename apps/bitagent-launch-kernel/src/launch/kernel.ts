@@ -390,6 +390,9 @@ export class BitAgentLaunchKernel {
   async requestApproval(workflowId: string) {
     const state = await this.get(workflowId);
     const simulation = this.assertFreshSimulation(state);
+    if (state.execution?.simulationHash === simulation.hash) {
+      throw new LaunchKernelError("state_conflict", "This simulation has already been executed");
+    }
     if (state.pendingApproval?.simulationHash === simulation.hash
       && state.pendingApproval.status === "pending") {
       return clone(state.pendingApproval);
@@ -694,7 +697,8 @@ export class BitAgentLaunchKernel {
     if (simulation.hash !== expectedHash) {
       throw new LaunchKernelError("state_conflict", "Persisted simulation hash does not match its exact effects");
     }
-    if (this.now().getTime() >= new Date(simulation.expiresAt).getTime()) {
+    const expiresMs = Date.parse(simulation.expiresAt);
+    if (!Number.isFinite(expiresMs) || this.now().getTime() >= expiresMs) {
       throw new LaunchKernelError("simulation_stale", "The saved simulation or quote is stale; simulate again");
     }
     return simulation;
