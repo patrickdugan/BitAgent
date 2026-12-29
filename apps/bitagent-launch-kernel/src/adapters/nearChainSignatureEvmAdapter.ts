@@ -147,7 +147,8 @@ export class ChainsigEvmAdapter {
     if (!/^\d+$/.test(input.valueWei) || BigInt(input.valueWei) <= 0n) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "EVM transfer value must be positive wei");
     }
-    if (Date.parse(input.expiresAt) <= Date.now()) {
+    const prepareExpiresMs = Date.parse(input.expiresAt);
+    if (!Number.isFinite(prepareExpiresMs) || prepareExpiresMs <= Date.now()) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared EVM transfer is stale");
     }
     try {
@@ -200,7 +201,14 @@ export class ChainsigEvmAdapter {
     if (!input.approved || planHash(unsigned) !== simulationHash) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Explicit approval of the unchanged EVM simulation is required");
     }
-    if (Date.parse(input.plan.expiresAt) <= Date.now()) {
+    const expectedChainId = this.options.network === "mainnet" ? 1 : 11155111;
+    if (input.plan.rail !== "near_chain_signatures"
+      || input.plan.network !== this.options.network
+      || input.plan.chainId !== expectedChainId) {
+      throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared EVM transfer network or chainId does not match adapter network");
+    }
+    const expiresMs = Date.parse(input.plan.expiresAt);
+    if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared EVM transfer is stale");
     }
     if (input.wallet.accountId !== input.plan.nearAccount) {

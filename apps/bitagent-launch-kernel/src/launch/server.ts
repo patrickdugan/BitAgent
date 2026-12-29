@@ -46,6 +46,8 @@ const defaultDagFailureTracePath = path.resolve(
   "dag-failure-traces.jsonl"
 );
 
+const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/;
+
 async function readBody(request: http.IncomingMessage) {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -56,26 +58,42 @@ async function readBody(request: http.IncomingMessage) {
     chunks.push(buffer);
   }
   if (!chunks.length) return {};
-  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+  const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new LaunchKernelError("validation_error", "Request body must be a JSON object");
+  }
+  return parsed as Record<string, unknown>;
 }
 
-function json(response: http.ServerResponse, status: number, body: unknown) {
+function isAllowedOrigin(origin: string | undefined, allowedOrigins: ReadonlySet<string>): boolean {
+  if (!origin) return true;
+  return allowedOrigins.has(origin) || LOOPBACK_ORIGIN.test(origin);
+}
+
+function writeJson(response: http.ServerResponse, status: number, body: unknown, origin?: string) {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
-    "access-control-allow-origin": "*",
-    "access-control-allow-headers": "content-type",
-    "access-control-allow-methods": "GET,POST,OPTIONS"
+    "x-content-type-options": "nosniff",
+    ...(origin ? {
+      "access-control-allow-origin": origin,
+      vary: "origin",
+      "access-control-allow-headers": "content-type",
+      "access-control-allow-methods": "GET,POST,OPTIONS"
+    } : {})
   });
   response.end(JSON.stringify(body, null, 2));
 }
 
 async function staticFile(response: http.ServerResponse, uiDir: string, pathname: string) {
+  if (pathname.includes("\0")) return false;
   const relative = pathname === "/" || pathname === "/invite"
     ? "index.html"
     : pathname.replace(/^\/+/, "");
-  const target = path.resolve(uiDir, relative);
-  if (!target.startsWith(path.resolve(uiDir) + path.sep) && target !== path.join(path.resolve(uiDir), "index.html")) {
+  const resolvedUiDir = path.resolve(uiDir);
+  const target = path.resolve(resolvedUiDir, relative);
+  const rel = path.relative(resolvedUiDir, target);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) {
     return false;
   }
   try {
@@ -85,7 +103,11 @@ async function staticFile(response: http.ServerResponse, uiDir: string, pathname
       : target.endsWith(".js")
         ? "text/javascript; charset=utf-8"
         : "text/html; charset=utf-8";
-    response.writeHead(200, { "content-type": type, "cache-control": "no-store" });
+    response.writeHead(200, {
+      "content-type": type,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff"
+    });
     response.end(content);
     return true;
   } catch {
@@ -96,6 +118,7 @@ async function staticFile(response: http.ServerResponse, uiDir: string, pathname
 export function createBitAgentServer(options: {
   uiDir?: string;
   kernel?: BitAgentLaunchKernel;
+  allowedOrigins?: readonly string[];
   reserveOperatorEvidencePaths?: ReserveOperatorEvidencePaths;
   starterOrderOperatorEvidencePaths?: StarterOrderOperatorEvidencePaths;
   dagRuntimeManifestPath?: string;
@@ -103,6 +126,7 @@ export function createBitAgentServer(options: {
   dagProposalProvider?: DagProposalProvider;
 } = {}) {
   const kernel = options.kernel || createLaunchKernel();
+  const allowedOrigins = new Set(options.allowedOrigins || []);
   const conversation = new BitAgentConversation(kernel);
   const tools = new LaunchToolRegistry(kernel);
   const uiDir = options.uiDir || defaultUiDir;
@@ -117,7 +141,24 @@ export function createBitAgentServer(options: {
   const publicToolSchemas = { ...launchToolSchemas, ...reserveOperatorToolSchemas };
 
   const server = http.createServer(async (request, response) => {
-    if (request.method === "OPTIONS") return json(response, 204, {});
+    const origin = request.headers.origin;
+    if (!isAllowedOrigin(origin, allowedOrigins)) {
+      return writeJson(response, 403, { error: { code: "origin_not_allowed", message: "Origin is not allowed" } });
+    }
+    const json = (res: http.ServerResponse, status: number, body: unknown) => writeJson(res, status, body, origin);
+    if (request.method === "OPTIONS") {
+      response.writeHead(204, {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        ...(origin ? {
+          "access-control-allow-origin": origin,
+          vary: "origin",
+          "access-control-allow-headers": "content-type",
+          "access-control-allow-methods": "GET,POST,OPTIONS"
+        } : {})
+      });
+      return response.end();
+    }
     const url = new URL(request.url || "/", "http://localhost");
     try {
       if (request.method === "GET" && url.pathname === "/api/tools") {
@@ -217,7 +258,7 @@ export function createBitAgentServer(options: {
       if (request.method === "POST" && toolMatch) {
         const body = await readBody(request);
         const name = decodeURIComponent(toolMatch[1]);
-        if (name in reserveOperatorToolSchemas) {
+        if (Object.hasOwn(reserveOperatorToolSchemas, name)) {
           return json(response, 200, { result: await operatorTools.call(name, body) });
         }
         const workflowId = String(body.workflowId || "");

@@ -6,12 +6,21 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 BASE_URL = "http://127.0.0.1:8787"
 MAX_RESPONSE_BYTES = 1_000_000
+WORKFLOW_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def safe_workflow_segment(workflow_id: str) -> str:
+    if not WORKFLOW_ID_RE.fullmatch(workflow_id) or ".." in workflow_id:
+        raise ValueError("workflow_id must be a safe identifier without path traversal")
+    return quote(workflow_id, safe="")
 
 
 def request(method: str, path: str, body: dict[str, object] | None = None) -> object:
@@ -68,23 +77,27 @@ def main() -> int:
     elif args.command == "start":
         result = request("POST", "/api/workflows", {"network": args.network})
     elif args.command == "get":
-        result = request("GET", f"/api/workflows/{args.workflow_id}")
+        wf = safe_workflow_segment(args.workflow_id)
+        result = request("GET", f"/api/workflows/{wf}")
     elif args.command == "plan":
+        wf = safe_workflow_segment(args.workflow_id)
         result = request(
             "POST",
-            f"/api/workflows/{args.workflow_id}/message",
+            f"/api/workflows/{wf}/message",
             {"message": args.message},
         )
     elif args.command == "task":
+        wf = safe_workflow_segment(args.workflow_id)
         result = request(
             "POST",
-            f"/api/workflows/{args.workflow_id}/dag-task",
+            f"/api/workflows/{wf}/dag-task",
             {"message": args.message},
         )
     else:
+        wf = safe_workflow_segment(args.workflow_id)
         result = request(
             "POST",
-            f"/api/workflows/{args.workflow_id}/dag-candidate",
+            f"/api/workflows/{wf}/dag-candidate",
             {"message": args.message, "candidate": candidate_file(args.candidate_file)},
         )
     print(json.dumps(result, indent=2, sort_keys=True))

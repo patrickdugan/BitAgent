@@ -188,6 +188,9 @@ export class ChainsigBitcoinAdapter {
         scriptHex: item.script.toString("hex")
       }));
       const outputSats = outputs.reduce((sum, item) => sum + BigInt(item.valueSats), 0n);
+      if (inputSats < outputSats) {
+        throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared Bitcoin PSBT outputs exceed input value");
+      }
       return {
         rail: "near_chain_signatures",
         network: this.options.network,
@@ -222,11 +225,19 @@ export class ChainsigBitcoinAdapter {
     if (!input.approved) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Explicit wallet approval is required");
     }
-    if (Date.parse(input.plan.expiresAt) <= Date.now()) {
+    if (input.plan.rail !== "near_chain_signatures" || input.plan.network !== this.options.network) {
+      throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared Bitcoin transfer network does not match adapter network");
+    }
+    const expiresMs = Date.parse(input.plan.expiresAt);
+    if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared Bitcoin transfer is stale");
     }
     if (input.wallet.accountId !== input.plan.nearAccount) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Connected NEAR account does not match the plan");
+    }
+    if (!Array.isArray(input.plan.payloadsHex) || input.plan.payloadsHex.length === 0
+      || input.plan.payloadsHex.some((payload) => !/^[0-9a-f]{64}$/i.test(payload))) {
+      throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared Bitcoin transfer payloads are invalid");
     }
     try {
       const { bitcoin, contract } = await this.createAdapter();

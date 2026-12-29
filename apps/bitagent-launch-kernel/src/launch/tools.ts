@@ -104,9 +104,14 @@ function requireText(args: Record<string, unknown>, key: string) {
 }
 
 export function validateToolArguments(name: string, args: Record<string, unknown>) {
-  const schema = launchToolSchemas[name];
-  if (!schema) throw new LaunchKernelError("intent_unsupported", `Unknown tool: ${name}`);
-  const unexpected = Object.keys(args).filter((key) => !(key in schema.properties));
+  if (typeof name !== "string" || !Object.hasOwn(launchToolSchemas, name)) {
+    throw new LaunchKernelError("intent_unsupported", `Unknown tool: ${name}`);
+  }
+  const schema = launchToolSchemas[name]!;
+  if (!args || typeof args !== "object" || Array.isArray(args)) {
+    throw new LaunchKernelError("validation_error", "Tool arguments must be an object");
+  }
+  const unexpected = Object.keys(args).filter((key) => !Object.hasOwn(schema.properties, key));
   if (unexpected.length) {
     throw new LaunchKernelError("validation_error", `Unexpected tool arguments: ${unexpected.join(", ")}`);
   }
@@ -114,15 +119,26 @@ export function validateToolArguments(name: string, args: Record<string, unknown
   if (missing.length) {
     throw new LaunchKernelError("validation_error", `Missing tool arguments: ${missing.join(", ")}`);
   }
-  if (name === "bitagent.wallet.connect" && !["create", "connect"].includes(String(args.mode))) {
+  if (name === "bitagent.wallet.connect" && (typeof args.mode !== "string" || !["create", "connect"].includes(args.mode))) {
     throw new LaunchKernelError("validation_error", "mode must be create or connect");
   }
   if (name === "bitagent.wallet.resolve_approval"
-    && !["approve", "reject", "cancel"].includes(String(args.decision))) {
+    && (typeof args.decision !== "string" || !["approve", "reject", "cancel"].includes(args.decision))) {
     throw new LaunchKernelError("validation_error", "decision must be approve, reject, or cancel");
   }
+  if (name === "bitagent.deposit.observe") {
+    if (typeof args.vout !== "number" || !Number.isSafeInteger(args.vout) || args.vout < 0) {
+      throw new LaunchKernelError("validation_error", "vout must be a non-negative integer");
+    }
+    if (args.blockHeight !== null && (typeof args.blockHeight !== "number" || !Number.isSafeInteger(args.blockHeight) || args.blockHeight < 0)) {
+      throw new LaunchKernelError("validation_error", "blockHeight must be null or a non-negative integer");
+    }
+    if (typeof args.currentHeight !== "number" || !Number.isSafeInteger(args.currentHeight) || args.currentHeight < 0) {
+      throw new LaunchKernelError("validation_error", "currentHeight must be a non-negative integer");
+    }
+  }
   for (const key of ["amountSats"]) {
-    if (args[key] !== undefined && !/^[1-9][0-9]*$/.test(String(args[key]))) {
+    if (args[key] !== undefined && (typeof args[key] !== "string" || !/^[1-9][0-9]{0,17}$/.test(args[key]))) {
       throw new LaunchKernelError("validation_error", `${key} must be a positive integer string`);
     }
   }

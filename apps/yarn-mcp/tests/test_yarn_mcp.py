@@ -190,11 +190,38 @@ class DistillTests(Base):
             self.assertEqual(caught.exception.code, code)
 
     def test_tokenize_url_must_be_loopback(self):
-        service = Service(self.service.store.home, tokenize_url="http://example.com/tokenize")
-        with self.assertRaises(ToolError) as caught:
-            service.call("distill_yarn", {"query": "covenant", "token_limit": 1000})
-        service.close()
-        self.assertEqual(caught.exception.code, "tokenize_url_not_loopback")
+        for bad_url in (
+            "http://example.com/tokenize",
+            "http://127.0.0.1:@attacker.example/tokenize",
+            "http://localhost:@attacker.example:8080/tokenize",
+            "http://[::1]:@attacker.example/tokenize",
+            "https://127.0.0.1:8080/tokenize",
+        ):
+            service = Service(self.service.store.home, tokenize_url=bad_url)
+            with self.assertRaises(ToolError) as caught:
+                service.call("distill_yarn", {"query": "covenant", "token_limit": 1000})
+            service.close()
+            self.assertEqual(caught.exception.code, "tokenize_url_not_loopback", bad_url)
+
+    def test_resolve_escapes_sql_like_wildcards(self):
+        self.assertIsNone(self.service.store.resolve("______"))
+        self.assertIsNone(self.service.store.resolve("%%%%%%"))
+
+    def test_zip_bomb_member_rejected_without_unbounded_decompression(self):
+        import tempfile
+        import zipfile
+        from unittest import mock
+        from yarn_mcp import ingest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            zpath = Path(tmp) / "bomb.zip"
+            with zipfile.ZipFile(zpath, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("conversations.json", "A" * 2048)
+            warnings: list[str] = []
+            with mock.patch.object(ingest, "MAX_MEMBER_BYTES", 256):
+                members = list(ingest.zip_members(zpath, warnings))
+            self.assertEqual(members, [])
+            self.assertTrue(any("skipped" in w or "exceeds" in w for w in warnings), warnings)
 
 
 class PlanTests(unittest.TestCase):

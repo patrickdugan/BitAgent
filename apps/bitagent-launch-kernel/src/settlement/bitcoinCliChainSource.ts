@@ -71,7 +71,9 @@ export class BitcoinCliChainSource implements BitcoinChainSource, BitcoinWithdra
   private async command(args: string[]): Promise<string> {
     const baseArgs = ["-chain=testnet4", `-rpcwallet=${this.config.wallet}`, ...args];
     if (this.config.rpcPort) {
-      if (!/^[1-9][0-9]{0,4}$/.test(this.config.rpcPort)) throw new Error("BTCTEST_RPC_PORT must be a decimal TCP port");
+      if (!/^[1-9][0-9]{0,4}$/.test(this.config.rpcPort) || Number(this.config.rpcPort) > 65_535) {
+        throw new Error("BTCTEST_RPC_PORT must be a decimal TCP port");
+      }
       baseArgs.unshift(`-rpcport=${this.config.rpcPort}`);
     }
     if (this.config.rpcConnect) baseArgs.unshift(`-rpcconnect=${this.config.rpcConnect}`);
@@ -85,6 +87,9 @@ export class BitcoinCliChainSource implements BitcoinChainSource, BitcoinWithdra
   }
 
   async observeTransaction(txid: string): Promise<BitcoinTransactionEvidence> {
+    if (!/^[0-9a-f]{64}$/i.test(txid)) {
+      throw new Error("Transaction id must be a 64-character hex string");
+    }
     const observedAt = new Date().toISOString();
     const source = this.source;
     let raw: string;
@@ -115,6 +120,9 @@ export class BitcoinCliChainSource implements BitcoinChainSource, BitcoinWithdra
   }
 
   async observeWithdrawal(txid: string): Promise<BitcoinWithdrawalObservation> {
+    if (!/^[0-9a-f]{64}$/i.test(txid)) {
+      throw new Error("Transaction id must be a 64-character hex string");
+    }
     const observedAt = new Date().toISOString();
     let raw: string;
     try {

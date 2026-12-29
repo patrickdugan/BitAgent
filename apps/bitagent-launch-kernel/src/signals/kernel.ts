@@ -370,7 +370,8 @@ export class CommittedSignalKernel {
     if (hashObject(simulationCore(simulation)) !== simulation.hash) {
       throw new SignalKernelError("state_conflict", "Persisted simulation fingerprint is invalid");
     }
-    if (Date.parse(simulation.expiresAt) <= this.now().getTime()) {
+    const expiresMs = Date.parse(simulation.expiresAt);
+    if (!Number.isFinite(expiresMs) || expiresMs <= this.now().getTime()) {
       throw new SignalKernelError("simulation_stale", "Signal simulation is expired");
     }
     return simulation;

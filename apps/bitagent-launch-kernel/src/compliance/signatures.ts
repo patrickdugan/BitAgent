@@ -48,7 +48,10 @@ export class RotatingPolicyTrustStore {
         || validTime(key.not_before)! >= validTime(key.not_after)!) {
         throw new Error("Invalid or duplicate jurisdiction-policy trust key");
       }
-      createPublicKey(key.public_key_pem);
+      const publicKey = createPublicKey(key.public_key_pem);
+      if (publicKey.asymmetricKeyType !== "ed25519") {
+        throw new Error("Jurisdiction-policy trust keys must be Ed25519");
+      }
       this.keys.set(key.key_id, structuredClone(key));
     }
   }
@@ -91,7 +94,8 @@ export class SignedHttpJurisdictionPolicyHost implements JurisdictionPolicyHost 
     fetchImpl?: typeof fetch;
   }) {
     const endpoint = new URL(options.endpoint);
-    if (endpoint.protocol !== "https:" && !["127.0.0.1", "localhost", "::1"].includes(endpoint.hostname)) {
+    const loopback = ["127.0.0.1", "localhost", "::1", "[::1]"].includes(endpoint.hostname);
+    if (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && loopback)) {
       throw new Error("Jurisdiction policy endpoint must use HTTPS outside loopback");
     }
     if (options.timeoutMs !== undefined
@@ -120,14 +124,35 @@ export class SignedHttpJurisdictionPolicyHost implements JurisdictionPolicyHost 
           ...(this.options.authorization ? { authorization: this.options.authorization } : {})
         },
         body: JSON.stringify({ schema: "bitagent_jurisdiction_policy_query_v1", ...query }),
+        redirect: "error",
         signal: controller.signal
       });
       if (!response.ok) return { status: "ERROR", reason_code: `POLICY_HTTP_${response.status}` };
       const contentLength = Number(response.headers.get("content-length") || "0");
-      if (contentLength > 256_000) return { status: "ERROR", reason_code: "POLICY_RESPONSE_TOO_LARGE" };
-      const text = await response.text();
-      if (Buffer.byteLength(text, "utf8") > 256_000) {
+      if (Number.isFinite(contentLength) && contentLength > 256_000) {
         return { status: "ERROR", reason_code: "POLICY_RESPONSE_TOO_LARGE" };
+      }
+      let text: string;
+      if (response.body) {
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > 256_000) {
+            await reader.cancel().catch(() => undefined);
+            return { status: "ERROR", reason_code: "POLICY_RESPONSE_TOO_LARGE" };
+          }
+          chunks.push(value);
+        }
+        text = Buffer.concat(chunks).toString("utf8");
+      } else {
+        text = await response.text();
+        if (Buffer.byteLength(text, "utf8") > 256_000) {
+          return { status: "ERROR", reason_code: "POLICY_RESPONSE_TOO_LARGE" };
+        }
       }
       const value = JSON.parse(text) as JurisdictionPolicyServiceResult;
       if (!value || !["OK", "UNKNOWN", "ERROR"].includes(String(value.status))) {

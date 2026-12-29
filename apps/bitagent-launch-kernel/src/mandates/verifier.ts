@@ -31,7 +31,8 @@ export function verifyStrategyCandidate(input: StrategyVerificationInput): Strat
   if (opaqueId("strategy_candidate", candidateCore(input.candidate)) !== input.candidate.candidateId) reasons.push("candidate_id_invalid");
   if (input.candidate.authority !== "deterministic_host" || input.candidate.effect !== "none") reasons.push("candidate_authority_invalid");
   if (input.candidate.signingPerformed !== false || input.candidate.broadcastPerformed !== false) reasons.push("unauthorized_effect_claim");
-  if (Date.parse(input.candidate.expiresAt) <= input.now.getTime()) reasons.push("candidate_expired");
+  const candidateExpiry = Date.parse(input.candidate.expiresAt);
+  if (!Number.isFinite(candidateExpiry) || candidateExpiry <= input.now.getTime()) reasons.push("candidate_expired");
   try {
     expected = buildStrategyCandidate({
       covenant: input.covenant,

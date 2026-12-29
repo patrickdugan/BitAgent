@@ -152,8 +152,9 @@ class Store:
         """A conversation by full id or a unique id prefix (at least 6 characters)."""
         row = self.conversation(conv_id)
         if row is None and len(conv_id) >= 6:
-            rows = self.db.execute("select * from conversations where id like ? limit 2",
-                                   (conv_id.replace("%", "") + "%",)).fetchall()
+            escaped = conv_id.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            rows = self.db.execute("select * from conversations where id like ? escape '\\' limit 2",
+                                   (escaped + "%",)).fetchall()
             row = rows[0] if len(rows) == 1 else None
         return row
 

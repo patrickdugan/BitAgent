@@ -68,6 +68,25 @@ def resolve_gguf_target(target: str) -> tuple[str, Optional[str]]:
     )
 
 
+def _safe_extract_zip(zf: zipfile.ZipFile, dest_dir: Path) -> None:
+    """Extract a zip archive while blocking path traversal (Zip Slip) and symlinks."""
+    dest_root = dest_dir.resolve()
+    for info in zf.infolist():
+        if (info.external_attr >> 16) & 0o170000 == 0o120000:
+            raise ValueError(f"Refusing to extract symlink entry from zip: {info.filename}")
+        target = (dest_root / info.filename).resolve()
+        try:
+            target.relative_to(dest_root)
+        except ValueError as exc:
+            raise ValueError(f"Unsafe zip entry escapes target directory: {info.filename}") from exc
+        if info.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info, "r") as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+
+
 def cmd_setup(args: argparse.Namespace) -> int:
     if FLM_EXE.exists() and not args.force:
         print(f"FastFlowLM runtime already installed at {FLM_RUNTIME_DIR}")
@@ -80,7 +99,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
         shutil.copyfileobj(r, f)
     print(f"Extracting to {FLM_RUNTIME_DIR} ...")
     with zipfile.ZipFile(zip_path, "r") as zf:
-        zf.extractall(FLM_RUNTIME_DIR)
+        _safe_extract_zip(zf, FLM_RUNTIME_DIR)
     zip_path.unlink(missing_ok=True)
     print("Setup complete. Run `bonsai-npu validate` to verify your AMD XDNA2 NPU.")
     return 0

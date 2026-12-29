@@ -79,13 +79,14 @@ function decodeBech32(address: string) {
 }
 
 function decodeBase58(address: string) {
+  if (address.length < 26 || address.length > 35) throw new Error("invalid base58 address length");
   let value = 0n;
   for (const character of address) {
     const digit = BASE58.indexOf(character);
     if (digit < 0) throw new Error("invalid base58 character");
     value = value * 58n + BigInt(digit);
   }
-  let hex = value.toString(16);
+  let hex = value === 0n ? "" : value.toString(16);
   if (hex.length % 2) hex = `0${hex}`;
   let decoded = hex ? Buffer.from(hex, "hex") : Buffer.alloc(0);
   let leading = 0;

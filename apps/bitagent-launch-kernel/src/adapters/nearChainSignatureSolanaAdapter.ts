@@ -148,7 +148,8 @@ export class ChainsigSolanaAdapter {
     if (BigInt(input.valueLamports) > BigInt(Number.MAX_SAFE_INTEGER)) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Solana transfer value exceeds the SDK's safe integer limit");
     }
-    if (Date.parse(input.expiresAt) <= Date.now()) {
+    const prepareExpiresMs = Date.parse(input.expiresAt);
+    if (!Number.isFinite(prepareExpiresMs) || prepareExpiresMs <= Date.now()) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared Solana transfer is stale");
     }
     try {
@@ -195,7 +196,11 @@ export class ChainsigSolanaAdapter {
     if (!input.approved || planHash(unsigned) !== simulationHash) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Explicit approval of the unchanged Solana simulation is required");
     }
-    if (Date.parse(input.plan.expiresAt) <= Date.now()) {
+    if (input.plan.rail !== "near_chain_signatures" || input.plan.network !== this.options.network) {
+      throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared Solana transfer network does not match adapter network");
+    }
+    const expiresMs = Date.parse(input.plan.expiresAt);
+    if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
       throw new IntegrationBoundaryError("near_chain_signature_error", "Prepared Solana transfer is stale");
     }
     if (input.wallet.accountId !== input.plan.nearAccount) {

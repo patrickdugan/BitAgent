@@ -230,13 +230,21 @@ def _scan_local_entries(path: Path) -> Iterator[tuple[str, int, int, int, int]]:
 
 
 def _read_local(path: Path, offset: int, csize: int, method: int, crc: int) -> bytes:
+    if csize < 0 or csize > MAX_MEMBER_BYTES:
+        raise IngestError("member_too_large", f"compressed entry exceeds {MAX_MEMBER_BYTES} bytes")
     with path.open("rb") as handle:
         handle.seek(offset)
         data = handle.read(csize)
     if len(data) < csize:
         raise IngestError("truncated_member", "entry is cut off by the end of the file")
     if method == 8:
-        data = zlib.decompress(data, -15)
+        decompressor = zlib.decompressobj(-15)
+        try:
+            data = decompressor.decompress(data, MAX_MEMBER_BYTES + 1)
+        except zlib.error as exc:
+            raise IngestError("corrupt_deflate", "deflate stream is corrupt") from exc
+        if len(data) > MAX_MEMBER_BYTES or decompressor.unconsumed_tail:
+            raise IngestError("member_too_large", f"uncompressed entry exceeds {MAX_MEMBER_BYTES} bytes")
     elif method != 0:
         raise IngestError("unsupported_compression", f"zip method {method}")
     if zlib.crc32(data) & 0xFFFFFFFF != crc:
@@ -252,7 +260,12 @@ def zip_members(path: Path, warnings: list[str]) -> Iterator[tuple[str, bytes]]:
                 if info.file_size > MAX_MEMBER_BYTES:
                     warnings.append(f"{info.filename}: skipped, larger than {MAX_MEMBER_BYTES} bytes")
                     continue
-                yield info.filename, archive.read(info)
+                with archive.open(info, "r") as stream:
+                    data = stream.read(MAX_MEMBER_BYTES + 1)
+                if len(data) > MAX_MEMBER_BYTES:
+                    warnings.append(f"{info.filename}: skipped, decompressed size exceeds {MAX_MEMBER_BYTES} bytes")
+                    continue
+                yield info.filename, data
         return
     except zipfile.BadZipFile:
         pass

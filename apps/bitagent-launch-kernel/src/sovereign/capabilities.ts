@@ -45,13 +45,15 @@ export function authorizeCapabilityRequest(
   const reasons: string[] = [];
   const { invocationFingerprint: _ignored, ...requestMaterial } = request;
   const expectedFingerprint = capabilityRequestFingerprint(requestMaterial);
-  const allowedEffects = CAPABILITY_EFFECTS[request.capability];
+  const allowedEffects = Object.hasOwn(CAPABILITY_EFFECTS, request.capability)
+    ? CAPABILITY_EFFECTS[request.capability]
+    : undefined;
 
   if (request.invocationFingerprint !== expectedFingerprint) reasons.push("fingerprint_mismatch");
   if (request.agentId !== selfModel.agentId) reasons.push("principal_mismatch");
   if (selfModel.mode === "frozen" || selfModel.mode === "offline") reasons.push("self_model_not_operational");
   if (!Number.isFinite(Date.parse(request.expiresAt)) || Date.parse(request.expiresAt) <= now.getTime()) reasons.push("request_expired");
-  if (request.effects.some((effect) => !allowedEffects.includes(effect))) reasons.push("effect_not_declared");
+  if (!allowedEffects || request.effects.some((effect) => !allowedEffects.includes(effect))) reasons.push("effect_not_declared");
   if (request.effects.includes("broadcast")) reasons.push("broadcast_not_delegable");
   if (request.effects.includes("reserve_capital") && !request.intent) reasons.push("financial_policy_evidence_missing");
 
@@ -104,7 +106,8 @@ export class InMemoryCapabilityLeaseStore {
     if (!current) throw new Error("Unknown capability lease");
     if (current.status !== "active") throw new Error("Capability lease is not active");
     if (current.invocationFingerprint !== invocationFingerprint) throw new Error("Capability lease fingerprint mismatch");
-    if (Date.parse(current.expiresAt) <= now.getTime()) throw new Error("Capability lease expired");
+    const expiresMs = Date.parse(current.expiresAt);
+    if (!Number.isFinite(expiresMs) || expiresMs <= now.getTime()) throw new Error("Capability lease expired");
     const consumed: CapabilityLease = { ...current, status: "consumed", consumedAt: now.toISOString() };
     this.leases.set(leaseId, consumed);
     return { ...consumed };

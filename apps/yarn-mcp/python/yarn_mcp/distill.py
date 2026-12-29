@@ -15,6 +15,7 @@ import json
 import math
 import re
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -27,8 +28,14 @@ PRESETS = {
     "qwen3": {"native_ctx": 32768, "max_yarn_factor": 4.0},
     "qwen2.5": {"native_ctx": 32768, "max_yarn_factor": 4.0},
 }
-LOOPBACK = ("http://127.0.0.1:", "http://localhost:", "http://[::1]:")
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+MAX_TOKENIZE_RESPONSE_BYTES = 16 * 1024 * 1024
 MIN_SECTION = 250
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise DistillError("tokenize_redirect_blocked", "token counting refuses HTTP redirects")
 
 
 class DistillError(Exception):
@@ -65,16 +72,38 @@ def yarn_plan(packet_tokens: int, reserve: int, native_ctx: int, max_factor: flo
     return plan
 
 
+def _validate_loopback_url(tokenize_url: str) -> None:
+    try:
+        parsed = urllib.parse.urlsplit(tokenize_url)
+        port = parsed.port
+    except ValueError as exc:
+        raise DistillError("tokenize_url_not_loopback", "token counting talks to a local server only") from exc
+    if (
+        parsed.scheme != "http"
+        or parsed.username is not None
+        or parsed.password is not None
+        or (parsed.hostname or "").lower() not in LOOPBACK_HOSTS
+        or port is None
+        or not (1 <= port <= 65535)
+    ):
+        raise DistillError("tokenize_url_not_loopback", "token counting talks to a local server only")
+
+
 def count_tokens(text: str, tokenize_url: str | None) -> tuple[int, str]:
     if not tokenize_url:
         return estimate_tokens(text), "estimate"
-    if not tokenize_url.startswith(LOOPBACK):
-        raise DistillError("tokenize_url_not_loopback", "token counting talks to a local server only")
+    _validate_loopback_url(tokenize_url)
     body = json.dumps({"content": text}).encode()
     request = urllib.request.Request(tokenize_url, data=body, headers={"Content-Type": "application/json"})
+    opener = urllib.request.build_opener(_NoRedirectHandler())
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            tokens = json.loads(response.read())["tokens"]
+        with opener.open(request, timeout=60) as response:
+            raw = response.read(MAX_TOKENIZE_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_TOKENIZE_RESPONSE_BYTES:
+                raise DistillError("tokenize_failed", "token counting response exceeded size limit")
+            tokens = json.loads(raw)["tokens"]
+    except DistillError:
+        raise
     except (OSError, ValueError, KeyError) as exc:
         raise DistillError("tokenize_failed", f"{tokenize_url}: {exc}") from exc
     return len(tokens), "tokenize"

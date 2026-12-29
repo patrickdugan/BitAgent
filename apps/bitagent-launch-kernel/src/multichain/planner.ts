@@ -205,17 +205,39 @@ export function assertExecutableWalletPlan(
   if (session.status !== "connected" || session.provider !== plan.provider) {
     throw new IntegrationBoundaryError("chain_abstraction_error", "The approved wallet provider does not match the simulation");
   }
+  const expectedSessionHash = canonicalHash({
+    provider: session.provider,
+    accounts: session.accounts,
+    connectedAt: session.connectedAt
+  });
+  if (session.sessionHash !== expectedSessionHash) {
+    throw new IntegrationBoundaryError("chain_abstraction_error", "The connected wallet session hash is invalid");
+  }
   const expected = withHash({ ...plan, simulationHash: "" }).simulationHash;
   if (expected !== plan.simulationHash) {
     throw new IntegrationBoundaryError("chain_abstraction_error", "Transaction plan changed after simulation");
   }
-  const account = session.accounts.find(
-    (candidate) => candidate.environment === plan.environment && candidate.caip2 === plan.caip2
-  );
-  const equalAddress = plan.environment === "ethereum"
-    ? account?.address.toLowerCase() === plan.from.toLowerCase()
-    : account?.address === plan.from;
-  if (!account || !equalAddress) {
+  if (plan.environment === "ethereum") {
+    const scope = CHAIN_SCOPES.ethereum[plan.network];
+    if (!scope || plan.chainId !== scope.chainId || plan.caip2 !== scope.caip2) {
+      throw new IntegrationBoundaryError("chain_abstraction_error", "Ethereum plan network, chainId, and CAIP-2 scope do not match");
+    }
+    if (plan.action === "native_transfer" && plan.data !== "0x") {
+      throw new IntegrationBoundaryError("chain_abstraction_error", "Native Ethereum transfer cannot carry calldata");
+    }
+  } else {
+    const scope = CHAIN_SCOPES.solana[plan.network];
+    if (!scope || plan.caip2 !== scope.caip2) {
+      throw new IntegrationBoundaryError("chain_abstraction_error", "Solana plan network and CAIP-2 scope do not match");
+    }
+  }
+  const matches = session.accounts.some((candidate) => {
+    if (candidate.environment !== plan.environment || candidate.caip2 !== plan.caip2) return false;
+    return plan.environment === "ethereum"
+      ? candidate.address.toLowerCase() === plan.from.toLowerCase()
+      : candidate.address === plan.from;
+  });
+  if (!matches) {
     throw new IntegrationBoundaryError("chain_abstraction_error", "The connected wallet account does not match the simulation");
   }
 }

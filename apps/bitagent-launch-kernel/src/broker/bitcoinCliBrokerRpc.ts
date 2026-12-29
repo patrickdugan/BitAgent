@@ -23,8 +23,22 @@ export function buildBitcoinCliBrokerArgs(
   method: string,
   params: unknown[]
 ): string[] {
-  if (config.rpcPort && !/^[1-9][0-9]{0,4}$/.test(config.rpcPort)) {
-    throw new Error("BTCTEST_RPC_PORT must be a decimal TCP port");
+  if (!/^[a-z][a-z0-9_]{0,63}$/.test(method)) {
+    throw new Error("Bitcoin Core RPC method must be a canonical lowercase identifier");
+  }
+  if (config.rpcPort) {
+    if (!/^[1-9][0-9]{0,4}$/.test(config.rpcPort) || Number(config.rpcPort) > 65_535) {
+      throw new Error("BTCTEST_RPC_PORT must be a decimal TCP port");
+    }
+  }
+  for (const [label, value] of [
+    ["wallet", config.wallet],
+    ["datadir", config.datadir],
+    ["rpcConnect", config.rpcConnect]
+  ] as const) {
+    if (value !== undefined && /[\0\r\n]/.test(value)) {
+      throw new Error(`Bitcoin Core CLI ${label} contains forbidden control characters`);
+    }
   }
   const encodedParams = params.map((param) => (typeof param === "string" ? param : JSON.stringify(param)));
   // A configured datadir may already select testnet4 in bitcoin.conf. Passing

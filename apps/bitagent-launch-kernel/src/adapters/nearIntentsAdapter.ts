@@ -280,7 +280,8 @@ export function assertExecutableNearIntentsQuote(plan: NearIntentsQuotePlan, now
   if (plan.mode !== "executable" || !plan.depositAddress || !plan.deadline) {
     throw new IntegrationBoundaryError("near_intents_quote_error", "Quote is preview-only and cannot receive funds");
   }
-  if (Date.parse(plan.deadline) <= now.getTime()) {
+  const deadlineMs = Date.parse(plan.deadline);
+  if (!Number.isFinite(deadlineMs) || deadlineMs <= now.getTime()) {
     throw new IntegrationBoundaryError("near_intents_quote_error", "Quote is stale; request a fresh quote before wallet approval");
   }
 }

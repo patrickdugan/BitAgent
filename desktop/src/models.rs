@@ -4,7 +4,7 @@
 //! `programs.vramorama` exists (the GPU is shared). `squid5080` runs the squid5080 launcher, which
 //! takes its own 15 GB lease. `external` servers are only probed.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -14,6 +14,53 @@ use futures_util::StreamExt;
 use sha2::{Digest, Sha256};
 
 use crate::config::{state_dir, Catalog, ModelSpec, Runtime};
+
+fn safe_log_stem(model_id: &str) -> Result<&str> {
+    if model_id.is_empty()
+        || model_id.len() > 128
+        || model_id.contains("..")
+        || !model_id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        bail!("invalid model id for log file: {model_id}");
+    }
+    Ok(model_id)
+}
+
+pub fn partial_download_path(path: &Path) -> PathBuf {
+    let mut os = path.as_os_str().to_os_string();
+    os.push(".partial");
+    PathBuf::from(os)
+}
+
+pub fn verify_file_integrity(path: &Path, expected_bytes: u64, expected_sha256: &str) -> Result<bool> {
+    let meta = match std::fs::metadata(path) {
+        Ok(meta) if meta.is_file() => meta,
+        _ => return Ok(false),
+    };
+    if meta.len() != expected_bytes {
+        return Ok(false);
+    }
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    let mut total = 0u64;
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+        total = total.saturating_add(n as u64);
+        if total > expected_bytes {
+            return Ok(false);
+        }
+    }
+    if total != expected_bytes {
+        return Ok(false);
+    }
+    let digest = hex(&hasher.finalize());
+    Ok(digest.eq_ignore_ascii_case(expected_sha256))
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Health {
@@ -187,7 +234,8 @@ pub fn start(catalog: &Catalog, model: &ModelSpec, cpu: bool) -> Result<ServerPr
         bail!("model_missing: {} needs {}", model.id, missing.join(", "));
     }
     let argv = server_command(catalog, model, cpu)?;
-    let log = state_dir().join("logs").join(format!("{}.log", model.id));
+    let log_stem = safe_log_stem(&model.id)?;
+    let log = state_dir().join("logs").join(format!("{log_stem}.log"));
     let mut file = std::fs::File::create(&log).with_context(|| format!("creating {}", log.display()))?;
     writeln!(file, "$ {}", argv.join(" "))?;
     let stderr = file.try_clone()?;
@@ -249,45 +297,113 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// Download the model's pinned files to `<path>.partial`, check byte count and SHA-256, then rename.
-/// Files already present with the right size are kept.
+/// Existing files are only kept when both byte length and SHA-256 match the pinned values.
 pub async fn download(catalog: &Catalog, model: &ModelSpec, progress: impl Fn(&str, u64, u64)) -> Result<()> {
     if model.download.is_empty() {
         bail!("{} has no pinned download", model.id);
     }
-    let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(30)).build()?;
+    let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 10 {
+            attempt.error("too many redirects")
+        } else if attempt.url().scheme() != "https" {
+            attempt.error("refusing non-HTTPS redirect during model download")
+        } else {
+            attempt.follow()
+        }
+    });
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(30))
+        .redirect(redirect_policy)
+        .build()?;
     for file in &model.download {
         if !file.url.starts_with("https://huggingface.co/") {
             bail!("download_error: {} is not a Hugging Face URL", file.url);
         }
+        if file.sha256.len() != 64 || !file.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+            bail!("download_error: invalid pinned SHA-256 for {}", file.path);
+        }
         let path = catalog.expand(&file.path);
-        if std::fs::metadata(&path).map(|m| m.len() == file.bytes).unwrap_or(false) {
+        if verify_file_integrity(&path, file.bytes, &file.sha256)? {
             progress(&file.path, file.bytes, file.bytes);
             continue;
         }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let partial = path.with_extension("partial");
+        let partial = partial_download_path(&path);
         let response = client.get(&file.url).send().await?.error_for_status().context("download_error")?;
+        if let Some(declared) = response.content_length() {
+            if declared > file.bytes {
+                bail!("download_error: {} advertised {declared} bytes; pinned {} bytes", file.url, file.bytes);
+            }
+        }
         let mut out = std::fs::File::create(&partial)?;
         let mut hasher = Sha256::new();
         let mut done = 0u64;
         let mut stream = response.bytes_stream();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.context("download_error: stream")?;
+            let chunk = match chunk.context("download_error: stream") {
+                Ok(chunk) => chunk,
+                Err(err) => {
+                    drop(out);
+                    let _ = std::fs::remove_file(&partial);
+                    return Err(err);
+                }
+            };
+            done = done.saturating_add(chunk.len() as u64);
+            if done > file.bytes {
+                drop(out);
+                let _ = std::fs::remove_file(&partial);
+                bail!("download_error: {} exceeded pinned size of {} bytes", file.url, file.bytes);
+            }
             out.write_all(&chunk)?;
             hasher.update(&chunk);
-            done += chunk.len() as u64;
             progress(&file.path, done, file.bytes);
         }
         out.flush()?;
         drop(out);
         let digest = hex(&hasher.finalize());
-        if done != file.bytes || digest != file.sha256 {
+        if done != file.bytes || !digest.eq_ignore_ascii_case(&file.sha256) {
             let _ = std::fs::remove_file(&partial);
             bail!("download_error: {} gave {done} bytes sha256 {digest}; pinned {} bytes {}", file.url, file.bytes, file.sha256);
         }
         std::fs::rename(&partial, &path)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verify_file_integrity_rejects_same_size_tampered_file() {
+        let dir = std::env::temp_dir().join(format!("bitagent-models-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("weights.gguf");
+        std::fs::write(&file, b"abcd").unwrap();
+        let good_sha = hex(&Sha256::digest(b"abcd"));
+        assert!(verify_file_integrity(&file, 4, &good_sha).unwrap());
+        // Overwrite with same byte length but different bytes
+        std::fs::write(&file, b"abce").unwrap();
+        assert!(!verify_file_integrity(&file, 4, &good_sha).unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn safe_log_stem_rejects_path_traversal() {
+        assert!(safe_log_stem("bonsai-8b").is_ok());
+        assert!(safe_log_stem("../outside").is_err());
+        assert!(safe_log_stem("a/b").is_err());
+        assert!(safe_log_stem("a\\b").is_err());
+        assert!(safe_log_stem("").is_err());
+    }
+
+    #[test]
+    fn partial_download_path_preserves_original_extension() {
+        let gguf = PathBuf::from("model.gguf");
+        let json = PathBuf::from("model.json");
+        assert_ne!(partial_download_path(&gguf), partial_download_path(&json));
+        assert_eq!(partial_download_path(&gguf), PathBuf::from("model.gguf.partial"));
+    }
 }
